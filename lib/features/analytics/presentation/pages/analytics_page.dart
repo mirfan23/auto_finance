@@ -665,17 +665,6 @@ class _TransactionDetailsSheet extends StatelessWidget {
           controller: scrollController,
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
           children: [
-            Center(
-              child: Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.line,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
             Text(title, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 4),
             Text(monthLabel, style: Theme.of(context).textTheme.bodyMedium),

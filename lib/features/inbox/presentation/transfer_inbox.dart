@@ -1,3 +1,4 @@
+import 'package:auto_finance/features/inbox/presentation/financial_insights_list.dart';
 import 'package:auto_finance/features/notification/application/providers/notification_attention_provider.dart';
 import 'dart:convert';
 
@@ -105,52 +106,59 @@ class TransferInboxPage extends ConsumerWidget {
                     ),
                 ],
               ),
-            const Center(child: Text('Belum ada informasi baru.')),
+            const FinancialInsightsList(),
             history.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (_, _) =>
                   const Center(child: Text('Riwayat belum bisa dimuat.')),
-              data: (rows) => rows.isEmpty
-                  ? const Center(child: Text('Belum ada keputusan transfer.'))
-                  : ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: [
-                        for (final row in rows)
-                          Card(
-                            child: ExpansionTile(
-                              title: Text(
-                                row.transferId == null
-                                    ? 'Saran ditolak'
-                                    : 'Transfer dikonfirmasi',
-                              ),
-                              subtitle: Text(
-                                DateFormat(
-                                  'd MMM yyyy, HH:mm',
-                                  'id',
-                                ).format(row.decidedAt),
-                              ),
-                              children: [
-                                _TransferLeg(
-                                  transaction: Transaction.fromJson(
-                                    Map<String, dynamic>.from(
-                                      jsonDecode(row.debitSnapshot) as Map,
-                                    ),
-                                  ),
-                                  outgoing: true,
-                                ),
-                                _TransferLeg(
-                                  transaction: Transaction.fromJson(
-                                    Map<String, dynamic>.from(
-                                      jsonDecode(row.creditSnapshot) as Map,
-                                    ),
-                                  ),
-                                  outgoing: false,
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
+              data: (rows) => ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  const Text('Keputusan transfer'),
+                  if (rows.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Text('Belum ada keputusan transfer.'),
                     ),
+                  for (final row in rows)
+                    Card(
+                      child: ExpansionTile(
+                        title: Text(
+                          row.transferId == null
+                              ? 'Saran ditolak'
+                              : 'Transfer dikonfirmasi',
+                        ),
+                        subtitle: Text(
+                          DateFormat(
+                            'd MMM yyyy, HH:mm',
+                            'id',
+                          ).format(row.decidedAt),
+                        ),
+                        children: [
+                          _TransferLeg(
+                            transaction: Transaction.fromJson(
+                              Map<String, dynamic>.from(
+                                jsonDecode(row.debitSnapshot) as Map,
+                              ),
+                            ),
+                            outgoing: true,
+                          ),
+                          _TransferLeg(
+                            transaction: Transaction.fromJson(
+                              Map<String, dynamic>.from(
+                                jsonDecode(row.creditSnapshot) as Map,
+                              ),
+                            ),
+                            outgoing: false,
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 16),
+                  const Text('Riwayat insight'),
+                  const FinancialInsightsList(history: true),
+                ],
+              ),
             ),
           ],
         ),

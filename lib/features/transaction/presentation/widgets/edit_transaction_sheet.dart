@@ -245,15 +245,6 @@ class _EditTransactionSheetState extends ConsumerState<EditTransactionSheet> {
         top: false,
         child: Column(
           children: [
-            Container(
-              width: 38,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.line,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-            const SizedBox(height: 18),
             Row(
               children: [
                 Expanded(

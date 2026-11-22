@@ -31,12 +31,6 @@ class DateFilterBar extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(color: AppColors.line, borderRadius: BorderRadius.circular(4)),
-              ),
-              const SizedBox(height: 12),
               Text('Filter tanggal', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
               _option(

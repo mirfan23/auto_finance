@@ -73,6 +73,7 @@ abstract final class AppTheme {
           letterSpacing: -0.4,
         ),
       ),
+      bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true),
       cardTheme: CardThemeData(
         color: Colors.white,
         elevation: 0,
