@@ -1,19 +1,20 @@
+import 'package:auto_finance/features/analytics/domain/payday_cycle.dart';
 import 'package:auto_finance/features/transaction/domain/entities/transaction.dart';
-import 'package:auto_finance/features/wallet/domain/entities/wallet.dart';
 
 class DashboardSummary {
-  final int totalAsset;
-  final int totalIncome;
-  final int totalExpense;
-
-  final List<Wallet> wallets;
-  final List<Transaction> recentTransactions;
-
   const DashboardSummary({
-    required this.totalAsset,
+    required this.totalBalance,
     required this.totalIncome,
     required this.totalExpense,
-    required this.wallets,
+    required this.cycleLimit,
+    required this.period,
     required this.recentTransactions,
   });
+
+  final int totalBalance;
+  final int totalIncome;
+  final int totalExpense;
+  final int cycleLimit;
+  final PaydayPeriod period;
+  final List<Transaction> recentTransactions;
 }

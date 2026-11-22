@@ -108,43 +108,54 @@ List<Transaction> combineCycleTransfers(
     ...settings.transferPairs.keys,
     ...settings.transferPairs.values,
   };
-  final periodRows = period == null ? rows : settings.transactionsIn(period, rows);
-  final confirmed = rows.where(
-    (row) =>
-        row.type == TransactionType.transfer &&
+  final window = TransferPairingUseCase.pairingWindow;
+  final contextRows = period == null
+      ? rows
+      : rows
+            .where(
+              (row) =>
+                  !row.time.isBefore(period.start.subtract(window)) &&
+                  !row.time.isAfter(period.end.add(window)),
+            )
+            .toList();
+  final confirmed = <int, List<Transaction>>{};
+  for (final row in rows) {
+    if (row.type == TransactionType.transfer &&
         row.fromWallet != null &&
-        row.toWallet != null,
-  );
-  for (final row in periodRows) {
+        row.toWallet != null) {
+      confirmed.putIfAbsent(row.amount, () => []).add(row);
+    }
+  }
+  String normalize(String value) =>
+      value.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+  for (final row in contextRows) {
     if (paired.contains(row.id) ||
         settings.cashFlowOverrides.containsKey(row.id))
       continue;
-    final text = row.rawText
-        .trim()
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .toLowerCase();
+    final text = normalize(row.rawText);
     if (text.isEmpty) continue;
-    final count = confirmed
+    final count = (confirmed[row.amount] ?? const <Transaction>[])
         .where(
           (transfer) =>
-              transfer.amount == row.amount &&
-              transfer.time.difference(row.time).abs() <=
-                  TransferPairingUseCase.pairingWindow &&
+              transfer.time.difference(row.time).abs() <= window &&
               ((row.type == TransactionType.expense &&
                       row.fromWallet == transfer.fromWallet &&
                       row.toWallet == null) ||
                   (row.type == TransactionType.income &&
                       row.toWallet == transfer.toWallet &&
                       row.fromWallet == null)) &&
-              transfer.rawText.split('\n').any(
-                (line) => line.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase() == text,
-              ),
+              (normalize(transfer.rawText) == text ||
+                  transfer.rawText
+                      .split(RegExp(r'\n+|(?<=\.)\s+'))
+                      .any((line) => normalize(line) == text)),
         )
         .length;
     if (count == 1) represented.add(row.id);
   }
 
-  final remaining = periodRows.where((row) => !represented.contains(row.id)).toList();
+  final remaining = contextRows
+      .where((row) => !represented.contains(row.id))
+      .toList();
   final inferred = {
     for (final pair in findCycleTransferCandidates(
       remaining,
@@ -156,7 +167,9 @@ List<Transaction> combineCycleTransfers(
         pair.debit.id: pair.credit.id,
   };
   return (
-    rows: remaining,
+    rows: period == null
+        ? remaining
+        : settings.transactionsIn(period, remaining),
     settings: settings.copyWith(
       transferPairs: {...settings.transferPairs, ...inferred},
     ),

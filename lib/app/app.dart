@@ -6,7 +6,9 @@ import 'package:auto_finance/features/transaction/domain/entities/transaction_ca
 import 'package:auto_finance/features/transaction/domain/entities/transaction_type.dart';
 import 'package:auto_finance/features/transaction/domain/usecases/categorize_transaction.dart';
 import 'package:auto_finance/features/notification/application/services/notification_bus.dart';
-import 'package:auto_finance/features/transaction/application/providers/startup_provider.dart';
+import 'package:auto_finance/features/notification/application/providers/notification_attention_provider.dart';
+import 'package:auto_finance/features/notification/application/providers/notification_sync_provider.dart';
+import 'package:auto_finance/features/notification/application/services/foreground_notification_sync.dart';
 import 'package:auto_finance/features/transaction/application/providers/transaction_provider.dart';
 import 'package:auto_finance/features/wallet/application/providers/wallet_provider.dart';
 import 'package:flutter/material.dart';
@@ -22,9 +24,16 @@ class MyApp extends ConsumerStatefulWidget {
 }
 
 class _AppRootState extends ConsumerState<MyApp> {
+  ForegroundNotificationSync? _foregroundSync;
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) =>
+          _foregroundSync?.setForeground(state == AppLifecycleState.resumed),
+    );
 
     Future.microtask(() async {
       try {
@@ -74,9 +83,29 @@ class _AppRootState extends ConsumerState<MyApp> {
         debugPrint('Transaction recategorization failed: $error\n$stackTrace');
       }
 
+      if (!mounted) return;
       NotificationBus.start(ref);
-      await ref.read(startupSyncProvider).run();
+      final sync = ref.read(notificationSyncProvider);
+      final coordinator = ForegroundNotificationSync(
+        pendingTimes: ref.read(pendingDaoProvider).watchPendingTimes(),
+        sync: () async {
+          await sync.sync();
+          if (mounted) ref.invalidate(notificationSummaryProvider);
+        },
+      );
+      _foregroundSync = coordinator;
+      final lifecycleState = WidgetsBinding.instance.lifecycleState;
+      coordinator.setForeground(
+        lifecycleState == null || lifecycleState == AppLifecycleState.resumed,
+      );
     });
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _foregroundSync?.dispose();
+    super.dispose();
   }
 
   @override

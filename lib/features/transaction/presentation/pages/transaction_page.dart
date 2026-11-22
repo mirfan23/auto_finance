@@ -1,4 +1,5 @@
 import 'package:auto_finance/features/transaction/presentation/pages/manual_transaction_page.dart';
+import 'package:auto_finance/features/inbox/presentation/transfer_inbox.dart';
 import 'package:auto_finance/features/analytics/domain/cycle_transfer_candidate.dart';
 import 'package:auto_finance/features/analytics/application/cycle_transfer_review_provider.dart';
 import 'package:auto_finance/features/analytics/application/payday_settings_provider.dart';
@@ -99,12 +100,18 @@ class _TransactionPageState extends ConsumerState<TransactionPage> {
       appBar: AppBar(
         title: const Text('Transaksi'),
         actions: [
+          const InboxButton(),
           if (!showAttention || !transactions.hasValue)
             IconButton(
               icon: const Icon(Icons.notifications_outlined),
               tooltip: 'Tinjau notifikasi',
               onPressed: () => context.push('/notifications/action-required'),
             ),
+          IconButton(
+            tooltip: 'Setelan',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => context.push('/settings'),
+          ),
         ],
       ),
       body: transactions.when(
@@ -188,7 +195,22 @@ class _TransactionPageState extends ConsumerState<TransactionPage> {
                       ),
                     ),
                   ),
-                const SliverToBoxAdapter(child: HomeTransactionChat()),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 16),
+                    child: Row(
+                      children: [
+                        const Expanded(child: HomeTransactionChat()),
+                        IconButton.outlined(
+                          tooltip: 'Tambah manual',
+                          onPressed: () =>
+                              context.push('/transaction/manual?mode=manual'),
+                          icon: const Icon(Icons.edit_note_rounded),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 const SliverToBoxAdapter(
                   key: ValueKey('transaction-search'),
                   child: TransactionSearchBar(),
@@ -224,12 +246,6 @@ class _TransactionPageState extends ConsumerState<TransactionPage> {
           );
         },
       ),
-      // floatingActionButton: FloatingActionButton.extended(
-      // heroTag: 'transaction-add-fab',
-      // onPressed: () => context.push('/transaction/manual'),
-      // icon: const Icon(Icons.add_rounded),
-      // label: const Text('Tambah transaksi'),
-      // ),
     );
   }
 }

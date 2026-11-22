@@ -197,9 +197,17 @@ class TransactionAction {
 
   Future<TransactionActionResult> handle(Map data) {
     final id = data['id'];
-    return id is num
-        ? withNotificationLock(id.toInt(), () => _handle(data, id.toInt()))
-        : _handle(data, null);
+    if (id is! num) return _handle(data, null);
+    final notificationId = id.toInt();
+    return withNotificationLock(notificationId, () async {
+      final result = await _handle(data, notificationId);
+      if (result == TransactionActionResult.waitingReview) {
+        await transactionDao.requestNotificationReview(notificationId, data);
+      } else if (result != TransactionActionResult.failed) {
+        await transactionDao.clearNotificationReview(notificationId);
+      }
+      return result;
+    });
   }
 
   Future<TransactionActionResult> _handle(Map data, int? id) async {

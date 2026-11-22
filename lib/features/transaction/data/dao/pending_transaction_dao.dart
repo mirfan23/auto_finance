@@ -36,6 +36,26 @@ class PendingTransactionDao {
     return rows.map(_mapRowToTransaction).toList();
   }
 
+  Stream<List<DateTime>> watchPendingTimes() =>
+      (db.selectOnly(db.pendingTransactionsTable)
+            ..addColumns([db.pendingTransactionsTable.time])
+            ..where(db.pendingTransactionsTable.pending.equals(true)))
+          .watch()
+          .map(
+            (rows) => rows
+                .map((row) => row.read(db.pendingTransactionsTable.time)!)
+                .toList(),
+          );
+
+  Future<Transaction?> getPendingById(String id) async {
+    final row =
+        await (db.select(db.pendingTransactionsTable)..where(
+              (table) => table.id.equals(id) & table.pending.equals(true),
+            ))
+            .getSingleOrNull();
+    return row == null ? null : _mapRowToTransaction(row);
+  }
+
   Future<void> markDone(String id) async {
     await (db.update(db.pendingTransactionsTable)
           ..where((t) => t.id.equals(id)))

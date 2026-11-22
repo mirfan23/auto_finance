@@ -135,53 +135,20 @@ class _WeeklyBudgetSectionState extends ConsumerState<WeeklyBudgetSection> {
     Map<TransactionCategory, int> expenses,
   ) {
     if (budgets.isEmpty) return _emptyMessage(context);
-    return Column(
-      children: [
-        const SizedBox(height: 10),
-        ...budgets.map((budget) {
-          final spent = expenses[budget.category] ?? 0;
-          final progress = budget.limit == 0 ? 0.0 : spent / budget.limit;
-          final color = CategoryHelper.color(budget.category);
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      CategoryHelper.icon(budget.category),
-                      size: 14,
-                      color: color,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        CategoryHelper.title(budget.category),
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    ),
-                    Text(
-                      '${FormatterHelper.formatRupiah(spent)} / ${FormatterHelper.formatRupiah(budget.limit)}',
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(99),
-                  child: LinearProgressIndicator(
-                    value: progress.clamp(0.0, 1.0),
-                    minHeight: 5,
-                    backgroundColor: color.withValues(alpha: 0.14),
-                    color: color,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }),
-      ],
+    double usage(_WeeklyBudget budget) =>
+        budget.limit > 0 ? (expenses[budget.category] ?? 0) / budget.limit : 0;
+    final priority = budgets.reduce(
+      (current, next) => usage(next) > usage(current) ? next : current,
+    );
+    final progress = usage(priority);
+    return Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Text(
+        '${CategoryHelper.title(priority.category)} · ${(progress * 100).round()}% terpakai',
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: progress > 1 ? AppColors.expense : AppColors.muted,
+        ),
+      ),
     );
   }
 

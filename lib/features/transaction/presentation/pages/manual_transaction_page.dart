@@ -35,11 +35,18 @@ typedef _ChatDraft = ({
 });
 
 class ManualTransactionPage extends ConsumerStatefulWidget {
-  const ManualTransactionPage({super.key, this.notification}) : _draft = null;
+  const ManualTransactionPage({
+    super.key,
+    this.notification,
+    this.showChat = true,
+  }) : _draft = null;
 
-  const ManualTransactionPage._fromDraft(this._draft) : notification = null;
+  const ManualTransactionPage._fromDraft(this._draft)
+    : notification = null,
+      showChat = false;
 
   final ReceivedNotification? notification;
+  final bool showChat;
   final _ChatDraft? _draft;
 
   @override
@@ -354,6 +361,8 @@ class _ManualTransactionPageState extends ConsumerState<ManualTransactionPage> {
             const SizedBox(height: 12),
             TextField(
               controller: _chatController,
+              onTapOutside: (_) =>
+                  FocusManager.instance.primaryFocus?.unfocus(),
               minLines: 2,
               maxLines: 4,
               textCapitalization: TextCapitalization.sentences,
@@ -424,7 +433,7 @@ class _ManualTransactionPageState extends ConsumerState<ManualTransactionPage> {
                     child: SelectableText(_originalText(notification)),
                   ),
                 )
-              else if (widget._draft == null)
+              else if (widget.showChat)
                 _buildChatDraftCard(availableWallets),
               const SizedBox(height: 18),
               SegmentedButton<TransactionType>(
@@ -918,6 +927,7 @@ class _HomeTransactionChatState extends ConsumerState<HomeTransactionChat> {
       textInputAction: TextInputAction.send,
       textCapitalization: TextCapitalization.sentences,
       onSubmitted: (_) => _submit(),
+      onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
       decoration: InputDecoration(
         hintText: 'Catat transaksi dengan AI',
         prefixIcon: const Icon(Icons.auto_awesome_outlined),

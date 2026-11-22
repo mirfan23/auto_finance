@@ -4039,6 +4039,664 @@ class RecurringBillPaymentsCompanion
   }
 }
 
+class $TransferReviewDecisionsTable extends TransferReviewDecisions
+    with TableInfo<$TransferReviewDecisionsTable, TransferReviewDecision> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TransferReviewDecisionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _debitIdMeta = const VerificationMeta(
+    'debitId',
+  );
+  @override
+  late final GeneratedColumn<String> debitId = GeneratedColumn<String>(
+    'debit_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _creditIdMeta = const VerificationMeta(
+    'creditId',
+  );
+  @override
+  late final GeneratedColumn<String> creditId = GeneratedColumn<String>(
+    'credit_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _debitSnapshotMeta = const VerificationMeta(
+    'debitSnapshot',
+  );
+  @override
+  late final GeneratedColumn<String> debitSnapshot = GeneratedColumn<String>(
+    'debit_snapshot',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _creditSnapshotMeta = const VerificationMeta(
+    'creditSnapshot',
+  );
+  @override
+  late final GeneratedColumn<String> creditSnapshot = GeneratedColumn<String>(
+    'credit_snapshot',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _transferIdMeta = const VerificationMeta(
+    'transferId',
+  );
+  @override
+  late final GeneratedColumn<String> transferId = GeneratedColumn<String>(
+    'transfer_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _decidedAtMeta = const VerificationMeta(
+    'decidedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> decidedAt = GeneratedColumn<DateTime>(
+    'decided_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    debitId,
+    creditId,
+    debitSnapshot,
+    creditSnapshot,
+    transferId,
+    decidedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'transfer_review_decisions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TransferReviewDecision> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('debit_id')) {
+      context.handle(
+        _debitIdMeta,
+        debitId.isAcceptableOrUnknown(data['debit_id']!, _debitIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_debitIdMeta);
+    }
+    if (data.containsKey('credit_id')) {
+      context.handle(
+        _creditIdMeta,
+        creditId.isAcceptableOrUnknown(data['credit_id']!, _creditIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_creditIdMeta);
+    }
+    if (data.containsKey('debit_snapshot')) {
+      context.handle(
+        _debitSnapshotMeta,
+        debitSnapshot.isAcceptableOrUnknown(
+          data['debit_snapshot']!,
+          _debitSnapshotMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_debitSnapshotMeta);
+    }
+    if (data.containsKey('credit_snapshot')) {
+      context.handle(
+        _creditSnapshotMeta,
+        creditSnapshot.isAcceptableOrUnknown(
+          data['credit_snapshot']!,
+          _creditSnapshotMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_creditSnapshotMeta);
+    }
+    if (data.containsKey('transfer_id')) {
+      context.handle(
+        _transferIdMeta,
+        transferId.isAcceptableOrUnknown(data['transfer_id']!, _transferIdMeta),
+      );
+    }
+    if (data.containsKey('decided_at')) {
+      context.handle(
+        _decidedAtMeta,
+        decidedAt.isAcceptableOrUnknown(data['decided_at']!, _decidedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_decidedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {debitId, creditId};
+  @override
+  TransferReviewDecision map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TransferReviewDecision(
+      debitId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}debit_id'],
+      )!,
+      creditId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}credit_id'],
+      )!,
+      debitSnapshot: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}debit_snapshot'],
+      )!,
+      creditSnapshot: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}credit_snapshot'],
+      )!,
+      transferId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}transfer_id'],
+      ),
+      decidedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}decided_at'],
+      )!,
+    );
+  }
+
+  @override
+  $TransferReviewDecisionsTable createAlias(String alias) {
+    return $TransferReviewDecisionsTable(attachedDatabase, alias);
+  }
+}
+
+class TransferReviewDecision extends DataClass
+    implements Insertable<TransferReviewDecision> {
+  final String debitId;
+  final String creditId;
+  final String debitSnapshot;
+  final String creditSnapshot;
+  final String? transferId;
+  final DateTime decidedAt;
+  const TransferReviewDecision({
+    required this.debitId,
+    required this.creditId,
+    required this.debitSnapshot,
+    required this.creditSnapshot,
+    this.transferId,
+    required this.decidedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['debit_id'] = Variable<String>(debitId);
+    map['credit_id'] = Variable<String>(creditId);
+    map['debit_snapshot'] = Variable<String>(debitSnapshot);
+    map['credit_snapshot'] = Variable<String>(creditSnapshot);
+    if (!nullToAbsent || transferId != null) {
+      map['transfer_id'] = Variable<String>(transferId);
+    }
+    map['decided_at'] = Variable<DateTime>(decidedAt);
+    return map;
+  }
+
+  TransferReviewDecisionsCompanion toCompanion(bool nullToAbsent) {
+    return TransferReviewDecisionsCompanion(
+      debitId: Value(debitId),
+      creditId: Value(creditId),
+      debitSnapshot: Value(debitSnapshot),
+      creditSnapshot: Value(creditSnapshot),
+      transferId: transferId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(transferId),
+      decidedAt: Value(decidedAt),
+    );
+  }
+
+  factory TransferReviewDecision.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TransferReviewDecision(
+      debitId: serializer.fromJson<String>(json['debitId']),
+      creditId: serializer.fromJson<String>(json['creditId']),
+      debitSnapshot: serializer.fromJson<String>(json['debitSnapshot']),
+      creditSnapshot: serializer.fromJson<String>(json['creditSnapshot']),
+      transferId: serializer.fromJson<String?>(json['transferId']),
+      decidedAt: serializer.fromJson<DateTime>(json['decidedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'debitId': serializer.toJson<String>(debitId),
+      'creditId': serializer.toJson<String>(creditId),
+      'debitSnapshot': serializer.toJson<String>(debitSnapshot),
+      'creditSnapshot': serializer.toJson<String>(creditSnapshot),
+      'transferId': serializer.toJson<String?>(transferId),
+      'decidedAt': serializer.toJson<DateTime>(decidedAt),
+    };
+  }
+
+  TransferReviewDecision copyWith({
+    String? debitId,
+    String? creditId,
+    String? debitSnapshot,
+    String? creditSnapshot,
+    Value<String?> transferId = const Value.absent(),
+    DateTime? decidedAt,
+  }) => TransferReviewDecision(
+    debitId: debitId ?? this.debitId,
+    creditId: creditId ?? this.creditId,
+    debitSnapshot: debitSnapshot ?? this.debitSnapshot,
+    creditSnapshot: creditSnapshot ?? this.creditSnapshot,
+    transferId: transferId.present ? transferId.value : this.transferId,
+    decidedAt: decidedAt ?? this.decidedAt,
+  );
+  TransferReviewDecision copyWithCompanion(
+    TransferReviewDecisionsCompanion data,
+  ) {
+    return TransferReviewDecision(
+      debitId: data.debitId.present ? data.debitId.value : this.debitId,
+      creditId: data.creditId.present ? data.creditId.value : this.creditId,
+      debitSnapshot: data.debitSnapshot.present
+          ? data.debitSnapshot.value
+          : this.debitSnapshot,
+      creditSnapshot: data.creditSnapshot.present
+          ? data.creditSnapshot.value
+          : this.creditSnapshot,
+      transferId: data.transferId.present
+          ? data.transferId.value
+          : this.transferId,
+      decidedAt: data.decidedAt.present ? data.decidedAt.value : this.decidedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TransferReviewDecision(')
+          ..write('debitId: $debitId, ')
+          ..write('creditId: $creditId, ')
+          ..write('debitSnapshot: $debitSnapshot, ')
+          ..write('creditSnapshot: $creditSnapshot, ')
+          ..write('transferId: $transferId, ')
+          ..write('decidedAt: $decidedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    debitId,
+    creditId,
+    debitSnapshot,
+    creditSnapshot,
+    transferId,
+    decidedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TransferReviewDecision &&
+          other.debitId == this.debitId &&
+          other.creditId == this.creditId &&
+          other.debitSnapshot == this.debitSnapshot &&
+          other.creditSnapshot == this.creditSnapshot &&
+          other.transferId == this.transferId &&
+          other.decidedAt == this.decidedAt);
+}
+
+class TransferReviewDecisionsCompanion
+    extends UpdateCompanion<TransferReviewDecision> {
+  final Value<String> debitId;
+  final Value<String> creditId;
+  final Value<String> debitSnapshot;
+  final Value<String> creditSnapshot;
+  final Value<String?> transferId;
+  final Value<DateTime> decidedAt;
+  final Value<int> rowid;
+  const TransferReviewDecisionsCompanion({
+    this.debitId = const Value.absent(),
+    this.creditId = const Value.absent(),
+    this.debitSnapshot = const Value.absent(),
+    this.creditSnapshot = const Value.absent(),
+    this.transferId = const Value.absent(),
+    this.decidedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TransferReviewDecisionsCompanion.insert({
+    required String debitId,
+    required String creditId,
+    required String debitSnapshot,
+    required String creditSnapshot,
+    this.transferId = const Value.absent(),
+    required DateTime decidedAt,
+    this.rowid = const Value.absent(),
+  }) : debitId = Value(debitId),
+       creditId = Value(creditId),
+       debitSnapshot = Value(debitSnapshot),
+       creditSnapshot = Value(creditSnapshot),
+       decidedAt = Value(decidedAt);
+  static Insertable<TransferReviewDecision> custom({
+    Expression<String>? debitId,
+    Expression<String>? creditId,
+    Expression<String>? debitSnapshot,
+    Expression<String>? creditSnapshot,
+    Expression<String>? transferId,
+    Expression<DateTime>? decidedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (debitId != null) 'debit_id': debitId,
+      if (creditId != null) 'credit_id': creditId,
+      if (debitSnapshot != null) 'debit_snapshot': debitSnapshot,
+      if (creditSnapshot != null) 'credit_snapshot': creditSnapshot,
+      if (transferId != null) 'transfer_id': transferId,
+      if (decidedAt != null) 'decided_at': decidedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TransferReviewDecisionsCompanion copyWith({
+    Value<String>? debitId,
+    Value<String>? creditId,
+    Value<String>? debitSnapshot,
+    Value<String>? creditSnapshot,
+    Value<String?>? transferId,
+    Value<DateTime>? decidedAt,
+    Value<int>? rowid,
+  }) {
+    return TransferReviewDecisionsCompanion(
+      debitId: debitId ?? this.debitId,
+      creditId: creditId ?? this.creditId,
+      debitSnapshot: debitSnapshot ?? this.debitSnapshot,
+      creditSnapshot: creditSnapshot ?? this.creditSnapshot,
+      transferId: transferId ?? this.transferId,
+      decidedAt: decidedAt ?? this.decidedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (debitId.present) {
+      map['debit_id'] = Variable<String>(debitId.value);
+    }
+    if (creditId.present) {
+      map['credit_id'] = Variable<String>(creditId.value);
+    }
+    if (debitSnapshot.present) {
+      map['debit_snapshot'] = Variable<String>(debitSnapshot.value);
+    }
+    if (creditSnapshot.present) {
+      map['credit_snapshot'] = Variable<String>(creditSnapshot.value);
+    }
+    if (transferId.present) {
+      map['transfer_id'] = Variable<String>(transferId.value);
+    }
+    if (decidedAt.present) {
+      map['decided_at'] = Variable<DateTime>(decidedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TransferReviewDecisionsCompanion(')
+          ..write('debitId: $debitId, ')
+          ..write('creditId: $creditId, ')
+          ..write('debitSnapshot: $debitSnapshot, ')
+          ..write('creditSnapshot: $creditSnapshot, ')
+          ..write('transferId: $transferId, ')
+          ..write('decidedAt: $decidedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $NotificationReviewRequestsTable extends NotificationReviewRequests
+    with
+        TableInfo<$NotificationReviewRequestsTable, NotificationReviewRequest> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NotificationReviewRequestsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _notificationIdMeta = const VerificationMeta(
+    'notificationId',
+  );
+  @override
+  late final GeneratedColumn<int> notificationId = GeneratedColumn<int>(
+    'notification_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _payloadMeta = const VerificationMeta(
+    'payload',
+  );
+  @override
+  late final GeneratedColumn<String> payload = GeneratedColumn<String>(
+    'payload',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [notificationId, payload];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'notification_review_requests';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NotificationReviewRequest> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('notification_id')) {
+      context.handle(
+        _notificationIdMeta,
+        notificationId.isAcceptableOrUnknown(
+          data['notification_id']!,
+          _notificationIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('payload')) {
+      context.handle(
+        _payloadMeta,
+        payload.isAcceptableOrUnknown(data['payload']!, _payloadMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_payloadMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {notificationId};
+  @override
+  NotificationReviewRequest map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NotificationReviewRequest(
+      notificationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}notification_id'],
+      )!,
+      payload: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payload'],
+      )!,
+    );
+  }
+
+  @override
+  $NotificationReviewRequestsTable createAlias(String alias) {
+    return $NotificationReviewRequestsTable(attachedDatabase, alias);
+  }
+}
+
+class NotificationReviewRequest extends DataClass
+    implements Insertable<NotificationReviewRequest> {
+  final int notificationId;
+  final String payload;
+  const NotificationReviewRequest({
+    required this.notificationId,
+    required this.payload,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['notification_id'] = Variable<int>(notificationId);
+    map['payload'] = Variable<String>(payload);
+    return map;
+  }
+
+  NotificationReviewRequestsCompanion toCompanion(bool nullToAbsent) {
+    return NotificationReviewRequestsCompanion(
+      notificationId: Value(notificationId),
+      payload: Value(payload),
+    );
+  }
+
+  factory NotificationReviewRequest.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NotificationReviewRequest(
+      notificationId: serializer.fromJson<int>(json['notificationId']),
+      payload: serializer.fromJson<String>(json['payload']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'notificationId': serializer.toJson<int>(notificationId),
+      'payload': serializer.toJson<String>(payload),
+    };
+  }
+
+  NotificationReviewRequest copyWith({int? notificationId, String? payload}) =>
+      NotificationReviewRequest(
+        notificationId: notificationId ?? this.notificationId,
+        payload: payload ?? this.payload,
+      );
+  NotificationReviewRequest copyWithCompanion(
+    NotificationReviewRequestsCompanion data,
+  ) {
+    return NotificationReviewRequest(
+      notificationId: data.notificationId.present
+          ? data.notificationId.value
+          : this.notificationId,
+      payload: data.payload.present ? data.payload.value : this.payload,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotificationReviewRequest(')
+          ..write('notificationId: $notificationId, ')
+          ..write('payload: $payload')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(notificationId, payload);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NotificationReviewRequest &&
+          other.notificationId == this.notificationId &&
+          other.payload == this.payload);
+}
+
+class NotificationReviewRequestsCompanion
+    extends UpdateCompanion<NotificationReviewRequest> {
+  final Value<int> notificationId;
+  final Value<String> payload;
+  const NotificationReviewRequestsCompanion({
+    this.notificationId = const Value.absent(),
+    this.payload = const Value.absent(),
+  });
+  NotificationReviewRequestsCompanion.insert({
+    this.notificationId = const Value.absent(),
+    required String payload,
+  }) : payload = Value(payload);
+  static Insertable<NotificationReviewRequest> custom({
+    Expression<int>? notificationId,
+    Expression<String>? payload,
+  }) {
+    return RawValuesInsertable({
+      if (notificationId != null) 'notification_id': notificationId,
+      if (payload != null) 'payload': payload,
+    });
+  }
+
+  NotificationReviewRequestsCompanion copyWith({
+    Value<int>? notificationId,
+    Value<String>? payload,
+  }) {
+    return NotificationReviewRequestsCompanion(
+      notificationId: notificationId ?? this.notificationId,
+      payload: payload ?? this.payload,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (notificationId.present) {
+      map['notification_id'] = Variable<int>(notificationId.value);
+    }
+    if (payload.present) {
+      map['payload'] = Variable<String>(payload.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotificationReviewRequestsCompanion(')
+          ..write('notificationId: $notificationId, ')
+          ..write('payload: $payload')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4060,6 +4718,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $RecurringBillsTable recurringBills = $RecurringBillsTable(this);
   late final $RecurringBillPaymentsTable recurringBillPayments =
       $RecurringBillPaymentsTable(this);
+  late final $TransferReviewDecisionsTable transferReviewDecisions =
+      $TransferReviewDecisionsTable(this);
+  late final $NotificationReviewRequestsTable notificationReviewRequests =
+      $NotificationReviewRequestsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4075,6 +4737,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     ignoredNotificationRulesTable,
     recurringBills,
     recurringBillPayments,
+    transferReviewDecisions,
+    notificationReviewRequests,
   ];
 }
 
@@ -6357,6 +7021,408 @@ typedef $$RecurringBillPaymentsTableProcessedTableManager =
       RecurringBillPayment,
       PrefetchHooks Function()
     >;
+typedef $$TransferReviewDecisionsTableCreateCompanionBuilder =
+    TransferReviewDecisionsCompanion Function({
+      required String debitId,
+      required String creditId,
+      required String debitSnapshot,
+      required String creditSnapshot,
+      Value<String?> transferId,
+      required DateTime decidedAt,
+      Value<int> rowid,
+    });
+typedef $$TransferReviewDecisionsTableUpdateCompanionBuilder =
+    TransferReviewDecisionsCompanion Function({
+      Value<String> debitId,
+      Value<String> creditId,
+      Value<String> debitSnapshot,
+      Value<String> creditSnapshot,
+      Value<String?> transferId,
+      Value<DateTime> decidedAt,
+      Value<int> rowid,
+    });
+
+class $$TransferReviewDecisionsTableFilterComposer
+    extends Composer<_$AppDatabase, $TransferReviewDecisionsTable> {
+  $$TransferReviewDecisionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get debitId => $composableBuilder(
+    column: $table.debitId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get creditId => $composableBuilder(
+    column: $table.creditId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get debitSnapshot => $composableBuilder(
+    column: $table.debitSnapshot,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get creditSnapshot => $composableBuilder(
+    column: $table.creditSnapshot,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get transferId => $composableBuilder(
+    column: $table.transferId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get decidedAt => $composableBuilder(
+    column: $table.decidedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TransferReviewDecisionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $TransferReviewDecisionsTable> {
+  $$TransferReviewDecisionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get debitId => $composableBuilder(
+    column: $table.debitId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get creditId => $composableBuilder(
+    column: $table.creditId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get debitSnapshot => $composableBuilder(
+    column: $table.debitSnapshot,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get creditSnapshot => $composableBuilder(
+    column: $table.creditSnapshot,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get transferId => $composableBuilder(
+    column: $table.transferId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get decidedAt => $composableBuilder(
+    column: $table.decidedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TransferReviewDecisionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TransferReviewDecisionsTable> {
+  $$TransferReviewDecisionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get debitId =>
+      $composableBuilder(column: $table.debitId, builder: (column) => column);
+
+  GeneratedColumn<String> get creditId =>
+      $composableBuilder(column: $table.creditId, builder: (column) => column);
+
+  GeneratedColumn<String> get debitSnapshot => $composableBuilder(
+    column: $table.debitSnapshot,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get creditSnapshot => $composableBuilder(
+    column: $table.creditSnapshot,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get transferId => $composableBuilder(
+    column: $table.transferId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get decidedAt =>
+      $composableBuilder(column: $table.decidedAt, builder: (column) => column);
+}
+
+class $$TransferReviewDecisionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TransferReviewDecisionsTable,
+          TransferReviewDecision,
+          $$TransferReviewDecisionsTableFilterComposer,
+          $$TransferReviewDecisionsTableOrderingComposer,
+          $$TransferReviewDecisionsTableAnnotationComposer,
+          $$TransferReviewDecisionsTableCreateCompanionBuilder,
+          $$TransferReviewDecisionsTableUpdateCompanionBuilder,
+          (
+            TransferReviewDecision,
+            BaseReferences<
+              _$AppDatabase,
+              $TransferReviewDecisionsTable,
+              TransferReviewDecision
+            >,
+          ),
+          TransferReviewDecision,
+          PrefetchHooks Function()
+        > {
+  $$TransferReviewDecisionsTableTableManager(
+    _$AppDatabase db,
+    $TransferReviewDecisionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TransferReviewDecisionsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$TransferReviewDecisionsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$TransferReviewDecisionsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> debitId = const Value.absent(),
+                Value<String> creditId = const Value.absent(),
+                Value<String> debitSnapshot = const Value.absent(),
+                Value<String> creditSnapshot = const Value.absent(),
+                Value<String?> transferId = const Value.absent(),
+                Value<DateTime> decidedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TransferReviewDecisionsCompanion(
+                debitId: debitId,
+                creditId: creditId,
+                debitSnapshot: debitSnapshot,
+                creditSnapshot: creditSnapshot,
+                transferId: transferId,
+                decidedAt: decidedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String debitId,
+                required String creditId,
+                required String debitSnapshot,
+                required String creditSnapshot,
+                Value<String?> transferId = const Value.absent(),
+                required DateTime decidedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => TransferReviewDecisionsCompanion.insert(
+                debitId: debitId,
+                creditId: creditId,
+                debitSnapshot: debitSnapshot,
+                creditSnapshot: creditSnapshot,
+                transferId: transferId,
+                decidedAt: decidedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TransferReviewDecisionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TransferReviewDecisionsTable,
+      TransferReviewDecision,
+      $$TransferReviewDecisionsTableFilterComposer,
+      $$TransferReviewDecisionsTableOrderingComposer,
+      $$TransferReviewDecisionsTableAnnotationComposer,
+      $$TransferReviewDecisionsTableCreateCompanionBuilder,
+      $$TransferReviewDecisionsTableUpdateCompanionBuilder,
+      (
+        TransferReviewDecision,
+        BaseReferences<
+          _$AppDatabase,
+          $TransferReviewDecisionsTable,
+          TransferReviewDecision
+        >,
+      ),
+      TransferReviewDecision,
+      PrefetchHooks Function()
+    >;
+typedef $$NotificationReviewRequestsTableCreateCompanionBuilder =
+    NotificationReviewRequestsCompanion Function({
+      Value<int> notificationId,
+      required String payload,
+    });
+typedef $$NotificationReviewRequestsTableUpdateCompanionBuilder =
+    NotificationReviewRequestsCompanion Function({
+      Value<int> notificationId,
+      Value<String> payload,
+    });
+
+class $$NotificationReviewRequestsTableFilterComposer
+    extends Composer<_$AppDatabase, $NotificationReviewRequestsTable> {
+  $$NotificationReviewRequestsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get notificationId => $composableBuilder(
+    column: $table.notificationId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$NotificationReviewRequestsTableOrderingComposer
+    extends Composer<_$AppDatabase, $NotificationReviewRequestsTable> {
+  $$NotificationReviewRequestsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get notificationId => $composableBuilder(
+    column: $table.notificationId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$NotificationReviewRequestsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NotificationReviewRequestsTable> {
+  $$NotificationReviewRequestsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get notificationId => $composableBuilder(
+    column: $table.notificationId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get payload =>
+      $composableBuilder(column: $table.payload, builder: (column) => column);
+}
+
+class $$NotificationReviewRequestsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $NotificationReviewRequestsTable,
+          NotificationReviewRequest,
+          $$NotificationReviewRequestsTableFilterComposer,
+          $$NotificationReviewRequestsTableOrderingComposer,
+          $$NotificationReviewRequestsTableAnnotationComposer,
+          $$NotificationReviewRequestsTableCreateCompanionBuilder,
+          $$NotificationReviewRequestsTableUpdateCompanionBuilder,
+          (
+            NotificationReviewRequest,
+            BaseReferences<
+              _$AppDatabase,
+              $NotificationReviewRequestsTable,
+              NotificationReviewRequest
+            >,
+          ),
+          NotificationReviewRequest,
+          PrefetchHooks Function()
+        > {
+  $$NotificationReviewRequestsTableTableManager(
+    _$AppDatabase db,
+    $NotificationReviewRequestsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NotificationReviewRequestsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$NotificationReviewRequestsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$NotificationReviewRequestsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> notificationId = const Value.absent(),
+                Value<String> payload = const Value.absent(),
+              }) => NotificationReviewRequestsCompanion(
+                notificationId: notificationId,
+                payload: payload,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> notificationId = const Value.absent(),
+                required String payload,
+              }) => NotificationReviewRequestsCompanion.insert(
+                notificationId: notificationId,
+                payload: payload,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$NotificationReviewRequestsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $NotificationReviewRequestsTable,
+      NotificationReviewRequest,
+      $$NotificationReviewRequestsTableFilterComposer,
+      $$NotificationReviewRequestsTableOrderingComposer,
+      $$NotificationReviewRequestsTableAnnotationComposer,
+      $$NotificationReviewRequestsTableCreateCompanionBuilder,
+      $$NotificationReviewRequestsTableUpdateCompanionBuilder,
+      (
+        NotificationReviewRequest,
+        BaseReferences<
+          _$AppDatabase,
+          $NotificationReviewRequestsTable,
+          NotificationReviewRequest
+        >,
+      ),
+      NotificationReviewRequest,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -6396,4 +7462,15 @@ class $AppDatabaseManager {
       $$RecurringBillsTableTableManager(_db, _db.recurringBills);
   $$RecurringBillPaymentsTableTableManager get recurringBillPayments =>
       $$RecurringBillPaymentsTableTableManager(_db, _db.recurringBillPayments);
+  $$TransferReviewDecisionsTableTableManager get transferReviewDecisions =>
+      $$TransferReviewDecisionsTableTableManager(
+        _db,
+        _db.transferReviewDecisions,
+      );
+  $$NotificationReviewRequestsTableTableManager
+  get notificationReviewRequests =>
+      $$NotificationReviewRequestsTableTableManager(
+        _db,
+        _db.notificationReviewRequests,
+      );
 }

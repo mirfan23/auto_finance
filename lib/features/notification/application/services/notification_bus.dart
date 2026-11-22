@@ -1,3 +1,6 @@
+import 'package:auto_finance/features/local_ai/data/services/local_ai_service.dart';
+import 'package:auto_finance/features/notification/application/providers/notification_sync_provider.dart';
+import 'package:auto_finance/features/transaction/domain/usecases/parser/parser_dispatcher.dart';
 import 'dart:async';
 
 import 'package:auto_finance/core/services/notification_db_service.dart';
@@ -25,6 +28,8 @@ class NotificationBus {
     final dao = ref.read(notificationLogDaoProvider);
     final action = ref.read(transactionActionProvider);
 
+    final parser = ParserDispatcher();
+    final sync = ref.read(notificationSyncProvider);
     _sub = NotificationService.stream.listen((event) async {
       try {
         debugPrint("📥 LIVE NOTIFICATION RECEIVED");
@@ -33,6 +38,15 @@ class NotificationBus {
         await dao.insert(event);
 
         debugPrint("📝 NOTIFICATION LOG SAVED");
+
+        final package = (event['packageName'] ?? '').toString();
+        final configured = await LocalAiService.selectedSourceWallets();
+        if (configured.containsKey(package) ||
+            !parser.recognizesPackage(package)) {
+          if (configured.containsKey(package)) await sync.sync();
+          _controller.add(event);
+          return;
+        }
 
         // 2. Proses transaction
         final result = await action.handle(event);

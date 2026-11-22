@@ -1,3 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-final bottomNavIndexProvider = StateProvider<int>((ref) => 0);
+enum AppTab { transactions, wallets, analytics, ai }
+
+final bottomNavIndexProvider = StateProvider<AppTab>(
+  (ref) => AppTab.transactions,
+);

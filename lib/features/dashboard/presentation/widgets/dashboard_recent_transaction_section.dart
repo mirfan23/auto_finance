@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:auto_finance/core/providers/money_visibility_provider.dart';
 import 'package:auto_finance/app/theme.dart';
 import 'package:auto_finance/app/navigation/bottomnav_provider.dart';
 import 'package:auto_finance/features/transaction/domain/entities/transaction.dart';
@@ -15,6 +17,7 @@ class DashboardRecentTransactionSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final hidden = ref.watch(hideMoneyValuesProvider);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
       child: Column(
@@ -30,7 +33,9 @@ class DashboardRecentTransactionSection extends ConsumerWidget {
               ),
               TextButton(
                 onPressed: () {
-                  ref.read(bottomNavIndexProvider.notifier).state = 1;
+                  ref.read(bottomNavIndexProvider.notifier).state =
+                      AppTab.transactions;
+                  context.go('/');
                 },
                 child: const Text("Semua transaksi"),
               ),
@@ -71,7 +76,7 @@ class DashboardRecentTransactionSection extends ConsumerWidget {
               itemBuilder: (_, index) {
                 final trx = transactions[index];
 
-                return TransactionItem(trx: trx);
+                return TransactionItem(trx: trx, showAmount: !hidden);
               },
             ),
         ],

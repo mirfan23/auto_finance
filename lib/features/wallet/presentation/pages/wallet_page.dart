@@ -1,3 +1,4 @@
+import 'package:auto_finance/features/inbox/presentation/transfer_inbox.dart';
 import 'package:auto_finance/app/theme.dart';
 import 'package:auto_finance/core/providers/money_visibility_provider.dart';
 import 'package:auto_finance/features/wallet/application/providers/wallet_provider.dart';
@@ -17,7 +18,10 @@ class WalletPage extends ConsumerWidget {
     final wallets = ref.watch(walletStreamProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Dompet')),
+      appBar: AppBar(
+        title: const Text('Dompet'),
+        actions: const [InboxButton()],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'wallet-add-fab',
         onPressed: () => showModalBottomSheet<void>(

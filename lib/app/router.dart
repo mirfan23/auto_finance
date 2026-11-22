@@ -1,3 +1,7 @@
+import 'package:auto_finance/features/inbox/presentation/transfer_inbox.dart';
+import 'package:auto_finance/features/analytics/domain/cycle_transfer_candidate.dart';
+import 'package:auto_finance/features/dashboard/presentation/pages/dashboard_page.dart';
+import 'package:auto_finance/features/settings/presentation/pages/settings_page.dart';
 import 'package:auto_finance/features/analytics/presentation/pages/cycle_transfer_review_page.dart';
 import 'package:auto_finance/features/analytics/presentation/pages/analytics_page.dart';
 import 'package:auto_finance/features/analytics/presentation/pages/recurring_bills_page.dart';
@@ -21,6 +25,10 @@ final appRouter = GoRouter(
   initialLocation: "/splash",
   routes: [
     GoRoute(path: "/", builder: (_, _) => const AppShell()),
+    GoRoute(
+      path: '/analytics/summary',
+      builder: (_, _) => const DashboardPage(),
+    ),
     GoRoute(path: "/splash", builder: (_, _) => const SplashPage()),
     GoRoute(
       path: '/analytics/recurring',
@@ -38,11 +46,22 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/transaction/manual',
       builder: (_, state) => ManualTransactionPage(
+        showChat: state.uri.queryParameters['mode'] != 'manual',
         notification: state.extra is ReceivedNotification
             ? state.extra as ReceivedNotification
             : null,
       ),
     ),
+    GoRoute(path: '/inbox', builder: (_, _) => const TransferInboxPage()),
+    GoRoute(
+      path: '/inbox/transfer',
+      builder: (_, state) => TransferConfirmationPage(
+        pair: state.extra is CycleTransferCandidate
+            ? state.extra as CycleTransferCandidate
+            : null,
+      ),
+    ),
+    GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
     GoRoute(
       path: '/settings/merchant-rules',
       builder: (_, _) => const MerchantRulesPage(),
@@ -59,7 +78,12 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/notifications/action-required',
-      builder: (_, _) => const NotificationHistoryPage(attentionOnly: true),
+      builder: (_, state) => NotificationHistoryPage(
+        attentionOnly: true,
+        focusNotificationId: int.tryParse(
+          state.uri.queryParameters['id'] ?? '',
+        ),
+      ),
     ),
     GoRoute(
       path: '/settings/local-ai',

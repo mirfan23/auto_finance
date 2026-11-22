@@ -136,4 +136,29 @@ void main() {
       ]);
     },
   );
+  test('saved transfers mask legacy copies even across the cycle boundary', () {
+    const settings = PaydaySettings();
+    final boundary = DateTime(2026, 11, 25);
+    final oldCredit = credit.copyWith(
+      time: boundary.subtract(const Duration(seconds: 20)),
+    );
+    final transfer = debit.copyWith(
+      id: 'transfer_saved',
+      type: TransactionType.transfer,
+      toWallet: oldCredit.toWallet,
+      rawText: 'Pesan debit\nUang keluar',
+      time: boundary,
+    );
+    final unrelated = oldCredit.copyWith(id: 'unrelated', rawText: 'keluar');
+    final result = projectCycleTransfers(
+      [oldCredit, unrelated, transfer],
+      settings,
+      period: settings.currentPeriod(oldCredit.time),
+    );
+    expect(result.rows.map((row) => row.id), ['unrelated']);
+    expect(
+      result.settings.totalOf(result.rows, CycleCashFlow.income),
+      unrelated.amount,
+    );
+  });
 }

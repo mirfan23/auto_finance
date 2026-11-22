@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:auto_finance/features/transaction/domain/usecases/transfer/transfer_pairing_usecase.dart';
 import 'package:auto_finance/data/local/database/app_database.dart';
 import 'package:auto_finance/core/helpers/jago_notification_helper.dart';
@@ -129,15 +131,8 @@ class TransactionDao {
     required Transaction expectedCredit,
   }) => db.transaction(() async {
     final ids = [expectedDebit.id, expectedCredit.id];
-    final originals = await (db.select(db.transactionsTable)
-      ..where((table) => table.id.isIn(ids))).get();
-    final byId = {for (final row in originals) row.id: _toTransaction(row)};
-    final debit = byId[expectedDebit.id];
-    final credit = byId[expectedCredit.id];
-    if (debit == null || credit == null ||
-        debit != expectedDebit || credit != expectedCredit) {
-      throw StateError('Transaksi sudah berubah. Periksa kembali daftar pratinjau.');
-    }
+    final (debit, credit) = await _currentTransferLegs(expectedDebit, expectedCredit);
+    await _ensureTransferUndecided(debit.id, credit.id);
     final from = debit.fromWallet;
     final to = credit.toWallet;
     if (debit.type != TransactionType.expense ||
@@ -170,14 +165,77 @@ class TransactionDao {
       rawText: NotificationTextMerger.merge(debit.rawText, credit.rawText),
       time: debit.time,
     );
+    await _recordTransferDecision(debit, credit, transferId: id);
     await (db.delete(db.transactionsTable)..where((table) => table.id.isIn(ids))).go();
     // Both original legs already affected their wallets by the transfer amount.
   });
+
+  Stream<List<TransferReviewDecision>> watchTransferDecisions() =>
+      (db.select(db.transferReviewDecisions)
+        ..orderBy([(row) => OrderingTerm.desc(row.decidedAt)]))
+      .watch();
+
+  Future<void> rejectReviewedTransfer(Transaction expectedDebit, Transaction expectedCredit) =>
+      db.transaction(() async {
+        final (debit, credit) = await _currentTransferLegs(expectedDebit, expectedCredit);
+        await _ensureTransferUndecided(debit.id, credit.id);
+        await _recordTransferDecision(debit, credit);
+      });
+
+  Future<(Transaction, Transaction)> _currentTransferLegs(
+    Transaction expectedDebit,
+    Transaction expectedCredit,
+  ) async {
+    final ids = [expectedDebit.id, expectedCredit.id];
+    final originals = await (db.select(db.transactionsTable)
+      ..where((table) => table.id.isIn(ids))).get();
+    final byId = {for (final row in originals) row.id: _toTransaction(row)};
+    final debit = byId[expectedDebit.id];
+    final credit = byId[expectedCredit.id];
+    if (debit == null || credit == null ||
+        debit != expectedDebit || credit != expectedCredit) {
+      throw StateError('Transaksi sudah berubah. Periksa kembali daftar pratinjau.');
+    }
+    return (debit, credit);
+  }
+
+  Future<void> _ensureTransferUndecided(String debitId, String creditId) async {
+    final decided = await (db.select(db.transferReviewDecisions)
+      ..where((row) => row.debitId.equals(debitId) & row.creditId.equals(creditId)))
+        .getSingleOrNull();
+    if (decided != null) throw StateError('Saran ini sudah ditinjau.');
+  }
+
+  Future<void> _recordTransferDecision(
+    Transaction debit,
+    Transaction credit, {
+    String? transferId,
+  }) async {
+    await db.into(db.transferReviewDecisions).insert(
+      TransferReviewDecisionsCompanion.insert(
+        debitId: debit.id,
+        creditId: credit.id,
+        debitSnapshot: jsonEncode(debit.toJson()),
+        creditSnapshot: jsonEncode(credit.toJson()),
+        transferId: Value(transferId),
+        decidedAt: DateTime.now(),
+      ),
+    );
+  }
 
   Future<bool> isNotificationInReviewedTransfer(int notificationId) async {
     final reference = 'notification_$notificationId';
     final row = await (db.select(db.transactionsTable)
       ..where((table) => _transferLegMatches(table.id, reference, reviewedOnly: true))
+      ..limit(1)).getSingleOrNull();
+    return row != null;
+  }
+
+  Future<bool> hasSavedTransferForLeg(String legId) async {
+    final row = await (db.select(db.transactionsTable)
+      ..where((table) =>
+         table.type.equals(TransactionType.transfer.name) &
+         _transferLegMatches(table.id, legId))
       ..limit(1)).getSingleOrNull();
     return row != null;
   }
@@ -589,6 +647,37 @@ class TransactionDao {
     });
   }
 
+  Stream<List<Map<String, dynamic>>> watchNotificationReviewRequests() =>
+      db.select(db.notificationReviewRequests).watch().map((rows) => [
+        for (final row in rows)
+          Map<String, dynamic>.from(jsonDecode(row.payload) as Map),
+      ]);
+
+  Future<void> requestNotificationReview(int id, Map data) async {
+    await db.into(db.notificationReviewRequests).insertOnConflictUpdate(
+      NotificationReviewRequestsCompanion.insert(
+        notificationId: Value(id),
+        payload: jsonEncode({
+          'id': id,
+          'packageName': (data['packageName'] ?? '').toString(),
+          'title': (data['title'] ?? '').toString(),
+          'text': (data['text'] ?? '').toString(),
+          'timestamp': (data['timestamp'] as num).toInt(),
+        }),
+      ),
+    );
+  }
+
+  Future<void> clearNotificationReview(int id) async {
+    await (db.delete(db.notificationReviewRequests)
+      ..where((row) => row.notificationId.equals(id))).go();
+  }
+
+  Future<void> _clearReviewByTransactionId(String id) async {
+    final notificationId = int.tryParse(id.replaceFirst('notification_', ''));
+    if (notificationId != null) await clearNotificationReview(notificationId);
+  }
+
   Future<void> saveReviewedNotification(
     Transaction transaction, {
     required String originalText,
@@ -611,6 +700,7 @@ class TransactionDao {
         throw StateError('Transaksi yang sama sudah tercatat.');
       }
       await _applyBalanceEffect(transaction, 1);
+      await _clearReviewByTransactionId(transaction.id);
     });
   }
 
@@ -631,6 +721,7 @@ class TransactionDao {
           createdAt: DateTime.now(),
         ),
       );
+      await _clearReviewByTransactionId(id);
     });
   }
 

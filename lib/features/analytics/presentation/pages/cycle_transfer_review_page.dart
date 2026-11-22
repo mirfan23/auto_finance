@@ -1,7 +1,6 @@
 import 'package:auto_finance/features/transaction/application/providers/transaction_provider.dart';
 import 'package:auto_finance/core/helpers/bank_helper.dart';
 import 'package:auto_finance/features/analytics/application/cycle_transfer_review_provider.dart';
-import 'package:auto_finance/features/analytics/application/payday_settings_provider.dart';
 import 'package:auto_finance/features/analytics/domain/cycle_transfer_candidate.dart';
 import 'package:auto_finance/features/transaction/domain/entities/transaction.dart';
 import 'package:auto_finance/features/wallet/application/providers/wallet_provider.dart';
@@ -157,15 +156,8 @@ class CycleTransferReviewPage extends ConsumerWidget {
         }
       } else {
         await ref
-            .read(paydaySettingsProvider.notifier)
-            .save(
-              (settings) => settings.copyWith(
-                dismissedTransferCandidates: {
-                  ...settings.dismissedTransferCandidates,
-                  cycleTransferKey(pair),
-                },
-              ),
-            );
+            .read(transactionDaoProvider)
+            .rejectReviewedTransfer(pair.debit, pair.credit);
       }
     } catch (error) {
       if (context.mounted) {

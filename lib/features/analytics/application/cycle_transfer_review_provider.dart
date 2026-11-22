@@ -1,3 +1,4 @@
+import 'package:auto_finance/features/inbox/application/transfer_decisions_provider.dart';
 import 'dart:convert';
 
 import 'package:auto_finance/core/services/notification_db_service.dart';
@@ -24,15 +25,26 @@ final cycleTransferCandidatesProvider =
     Provider.autoDispose<List<CycleTransferCandidate>>((ref) {
       final settings = ref.watch(paydaySettingsProvider).valueOrNull;
       final rows = ref.watch(transactionStreamProvider).valueOrNull;
-      if (settings == null || rows == null) return [];
+      final decisions = ref.watch(transferDecisionsProvider).valueOrNull;
+      if (settings == null || rows == null || decisions == null) return [];
+      final decided = {
+        for (final row in decisions) (row.debitId, row.creditId),
+      };
       final today = DateTime.now();
       final active = settings
           .transactionsIn(settings.currentPeriod(today), rows)
           .where((row) => !row.time.isAfter(today))
           .toList();
       final byId = {for (final row in active) row.id: row};
-      final valid = settings.withValidTransferPairs(rows);
-      return [
+      final valid = settings
+          .withValidTransferPairs(rows)
+          .copyWith(
+            dismissedTransferCandidates: {
+              ...settings.dismissedTransferCandidates,
+              for (final row in decisions) '${row.debitId}|${row.creditId}',
+            },
+          );
+      final candidates = [
         for (final entry in valid.transferPairs.entries)
           if (byId[entry.key] case final debit?)
             if (byId[entry.value] case final credit?)
@@ -42,6 +54,9 @@ final cycleTransferCandidatesProvider =
                 (debit: debit, credit: credit),
         ...findCycleTransferCandidates(active, valid),
       ];
+      return candidates
+          .where((pair) => !decided.contains((pair.debit.id, pair.credit.id)))
+          .toList();
     });
 
 final _reviewCacheProvider = Provider(

@@ -83,4 +83,21 @@ void main() {
       expect((await wallets.getById('bca'))?.balance, 115000);
     },
   );
+  test('identical amounts on different wallets are independent', () async {
+    await wallets.insert(id: 'bca', name: 'BCA', bank: 'BCA', balance: 100000);
+    await wallets.insert(
+      id: 'bca-other',
+      name: 'BCA lainnya',
+      bank: 'BCA',
+      balance: 100000,
+    );
+    await saver.saveSingle(expense);
+    await saver.saveSingle(
+      expense.copyWith(id: 'other', fromWallet: 'bca-other'),
+    );
+    await saver.saveSingle(expense.copyWith(id: 'same-wallet-duplicate'));
+    expect((await wallets.getById('bca'))?.balance, 90000);
+    expect((await wallets.getById('bca-other'))?.balance, 90000);
+    expect((await transactions.getAll()).length, 2);
+  });
 }

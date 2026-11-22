@@ -11,33 +11,28 @@ void main() {
     'timestamp': 1795040713000,
   };
 
-  test('Jago promotion is reviewed and rejected before recording', () async {
+  test('clear Jago promotion bypasses AI and stays out of review', () async {
     final pipeline = TransactionPipelineUseCase(
-      verifyJago: (data, candidate) async {
-        expect(data['text'], promo);
-        expect(candidate.amount, 5000);
-        return false;
-      },
+      verifyJago: (_, _) async => fail('Clear promotions do not require AI'),
     );
-
     expect(await pipeline(notification(promo)), (
       transaction: null,
       needsReview: false,
     ));
   });
 
-  for (final decision in [null, true]) {
-    test('promotion stays pending for AI decision $decision', () async {
+  test(
+    'ambiguous cashback requires review when the model cannot verify it',
+    () async {
       final pipeline = TransactionPipelineUseCase(
-        verifyJago: (_, _) async => decision,
+        verifyJago: (_, _) async => null,
       );
-
-      expect(await pipeline(notification(promo)), (
+      expect(await pipeline(notification('Tagihan Rp5000 dan cashback')), (
         transaction: null,
         needsReview: true,
       ));
-    });
-  }
+    },
+  );
 
   test('confirmed ambiguous Jago message keeps the parser result', () async {
     final pipeline = TransactionPipelineUseCase(

@@ -33,6 +33,7 @@ migrate_working_dir/
 /build/
 /coverage/
 .env
+/docs/
 
 # Symbolication related
 app.*.symbols

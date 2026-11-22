@@ -49,6 +49,9 @@ class TransactionPipelineUseCase {
           .toLowerCase()
           .replaceAll(RegExp(r'\s+'), ' ');
       final offer = _offer.hasMatch(message);
+      if (offer && !_completed.hasMatch(message)) {
+        return (transaction: null, needsReview: false);
+      }
       if (offer ||
           (_reward.hasMatch(message) && !_completed.hasMatch(message))) {
         final verified = await _verifyJago(data, result);

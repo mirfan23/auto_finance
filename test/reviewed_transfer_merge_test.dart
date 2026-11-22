@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:auto_finance/data/local/database/app_database.dart';
 import 'package:auto_finance/features/notification/application/providers/notification_attention_provider.dart';
 import 'package:auto_finance/features/notification/domain/entities/received_notification.dart';
@@ -74,6 +77,20 @@ void main() {
       expect(await dao.isNotificationInReviewedTransfer(123), isTrue);
       expect(await dao.isNotificationInReviewedTransfer(124), isTrue);
       expect(await dao.isNotificationInReviewedTransfer(12), isFalse);
+      final decision = (await dao.watchTransferDecisions().first).single;
+      expect(decision.transferId, row.id);
+      expect(
+        Transaction.fromJson(
+          jsonDecode(decision.debitSnapshot) as Map<String, dynamic>,
+        ),
+        debit,
+      );
+      expect(
+        Transaction.fromJson(
+          jsonDecode(decision.creditSnapshot) as Map<String, dynamic>,
+        ),
+        credit,
+      );
       await expectLater(merge(), throwsStateError);
       expect((await dao.getAll()).length, 1);
     },
@@ -137,6 +154,76 @@ void main() {
         (await db.select(db.recurringBillPayments).getSingle()).transactionId,
         debit.id,
       );
+    },
+  );
+  test('rejection preserves both transactions and blocks replay', () async {
+    await dao.rejectReviewedTransfer(debit, credit);
+    final row = (await dao.watchTransferDecisions().first).single;
+    expect(row.transferId, isNull);
+    expect((await dao.getAll()).length, 2);
+    expect((await wallets.getById('source'))?.balance, 400000);
+    await expectLater(
+      dao.rejectReviewedTransfer(debit, credit),
+      throwsStateError,
+    );
+    await expectLater(merge(), throwsStateError);
+    expect((await dao.watchTransferDecisions().first).length, 1);
+  });
+
+  test(
+    'schema 26 upgrade preserves existing balance and transactions',
+    () async {
+      final dir = await Directory.systemTemp.createTemp(
+        'auto_finance_migration_',
+      );
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/finance.db');
+      final legacy = AppDatabase.forTesting(NativeDatabase(file));
+      await WalletDao(
+        legacy,
+      ).insert(id: 'source', name: 'Sumber', bank: 'Jago', balance: 400000);
+      await TransactionDao(legacy).insert(debit);
+      await legacy.customStatement('DROP TABLE notification_review_requests');
+      await legacy.customStatement('DROP TABLE transfer_review_decisions');
+      await legacy.customStatement('PRAGMA user_version = 26');
+      await legacy.close();
+
+      final upgraded = AppDatabase.forTesting(NativeDatabase(file));
+      addTearDown(upgraded.close);
+      expect((await WalletDao(upgraded).getById('source'))?.balance, 400000);
+      expect((await TransactionDao(upgraded).getAll()).single.id, debit.id);
+      expect(
+        await TransactionDao(upgraded).watchTransferDecisions().first,
+        isEmpty,
+      );
+    },
+  );
+  test(
+    'schema 27 upgrade keeps transfer decisions and adds review requests',
+    () async {
+      final dir = await Directory.systemTemp.createTemp(
+        'auto_finance_review_migration_',
+      );
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/finance.db');
+      final previous = AppDatabase.forTesting(NativeDatabase(file));
+      final previousDao = TransactionDao(previous);
+      await previousDao.insert(debit);
+      await previousDao.insert(credit);
+      await previousDao.rejectReviewedTransfer(debit, credit);
+      await previous.customStatement('DROP TABLE notification_review_requests');
+      await previous.customStatement('PRAGMA user_version = 27');
+      await previous.close();
+
+      final updated = AppDatabase.forTesting(NativeDatabase(file));
+      addTearDown(updated.close);
+      final updatedDao = TransactionDao(updated);
+      expect(
+        (await updatedDao.watchTransferDecisions().first).single.debitId,
+        debit.id,
+      );
+      expect(await updatedDao.watchNotificationReviewRequests().first, isEmpty);
+      expect((await updatedDao.getAll()).length, 2);
     },
   );
 }

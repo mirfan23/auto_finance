@@ -196,13 +196,8 @@ class NotificationListener : NotificationListenerService() {
             )
 
         databaseExecutor.execute {
-
             try {
-
-                val db =
-                    DbProvider.get(applicationContext)
-
-                val dao = db.notificationDao()
+                val dao = DbProvider.get(applicationContext).notificationDao()
                 val duplicate = dao.hasRecentDuplicate(
                     entity.packageName,
                     entity.title,
@@ -210,39 +205,24 @@ class NotificationListener : NotificationListenerService() {
                     entity.timestamp - 10_000,
                     entity.timestamp + 10_000
                 )
-
                 if (duplicate) {
-                    Log.d("DB_TEST", "DUPLICATE NOTIFICATION SKIPPED => ${entity.packageName}")
-                } else {
-                    dao.insert(entity)
-                    Log.d("DB_TEST", "INSERT SUCCESS => ${entity.packageName}")
+                    Log.d("DB_TEST", "DUPLICATE NOTIFICATION SKIPPED => " + entity.packageName)
+                    return@execute
                 }
-
+                val id = dao.insert(entity)
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    eventSink?.success(mapOf(
+                        "id" to id,
+                        "packageName" to entity.packageName,
+                        "title" to entity.title,
+                        "text" to entity.text,
+                        "timestamp" to entity.timestamp
+                    ))
+                }
+                Log.d("DB_TEST", "INSERT SUCCESS => " + entity.packageName)
             } catch (e: Exception) {
-
-                Log.e(
-                    "DB_TEST",
-                    "INSERT FAILED",
-                    e
-                )
+                Log.e("DB_TEST", "INSERT FAILED", e)
             }
         }
-
-        val map =
-            HashMap<String, Any>()
-
-        map["packageName"] =
-            sbn.packageName
-
-        map["title"] =
-            title
-
-        map["text"] =
-            text
-
-        map["timestamp"] =
-            sbn.postTime
-
-        eventSink?.success(map)
     }
 }

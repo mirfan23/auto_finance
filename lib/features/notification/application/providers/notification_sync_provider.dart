@@ -1,3 +1,4 @@
+import 'package:auto_finance/features/transaction/application/providers/finalize_pending_provider.dart';
 import 'package:auto_finance/core/services/notification_db_service.dart';
 import 'package:auto_finance/features/transaction/domain/usecases/parser/parser_dispatcher.dart';
 import 'package:auto_finance/features/transaction/domain/usecases/transaction_action_result.dart';
@@ -82,6 +83,7 @@ class NotificationSyncProvider {
     var attempted = 0;
     var completed = 0;
     var stillWaiting = 0;
+    final waitingPairIds = <int>{};
 
     while (true) {
       final batch = await NotificationDbService.getPendingNotifications(
@@ -133,6 +135,9 @@ class NotificationSyncProvider {
               break;
 
             case TransactionActionResult.waitingPair:
+              waitingPairIds.add(id);
+              stillWaiting++;
+              break;
             case TransactionActionResult.waitingReview:
             case TransactionActionResult.waitingWallet:
             case TransactionActionResult.failed:
@@ -147,6 +152,22 @@ class NotificationSyncProvider {
           debugPrint('$stackTrace');
           // Keep failed notifications pending for a later retry.
         }
+      }
+    }
+
+    // Older Drift entries can become ready even when Room has no new logs.
+    final finalized = (await ref.read(finalizePendingProvider).execute())
+        .toSet();
+    for (final id in waitingPairIds) {
+      if (!finalized.contains('notification_$id')) continue;
+      try {
+        await NotificationDbService.markProcessed(id);
+        completed++;
+        stillWaiting--;
+      } catch (error, stackTrace) {
+        debugPrint(
+          'Could not mark finalized notification $id: $error\n$stackTrace',
+        );
       }
     }
 

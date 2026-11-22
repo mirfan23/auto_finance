@@ -1,3 +1,5 @@
+import 'package:auto_finance/data/local/tables/notification_review_requests_table.dart';
+import 'package:auto_finance/data/local/tables/transfer_review_decisions_table.dart';
 import 'package:auto_finance/data/local/tables/recurring_bill_tables.dart';
 import 'package:auto_finance/data/local/tables/notification_log_table.dart';
 import 'package:auto_finance/data/local/tables/pending_transaction_table.dart';
@@ -27,6 +29,8 @@ part 'app_database.g.dart';
     IgnoredNotificationRulesTable,
     RecurringBills,
     RecurringBillPayments,
+    TransferReviewDecisions,
+    NotificationReviewRequests,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -34,7 +38,7 @@ class AppDatabase extends _$AppDatabase {
 
   AppDatabase.forTesting(QueryExecutor executor) : super(executor);
   @override
-  int get schemaVersion => 26;
+  int get schemaVersion => 28;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -94,6 +98,12 @@ class AppDatabase extends _$AppDatabase {
       if (from >= 19 && from < 26) {
         await m.createTable(recurringBills);
         await m.createTable(recurringBillPayments);
+      }
+      if (from >= 19 && from < 27) {
+        await m.createTable(transferReviewDecisions);
+      }
+      if (from >= 19 && from < 28) {
+        await m.createTable(notificationReviewRequests);
       }
     },
   );

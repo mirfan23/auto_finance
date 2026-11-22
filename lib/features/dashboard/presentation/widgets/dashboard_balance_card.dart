@@ -49,7 +49,7 @@ class DashboardBalanceCard extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                'Total aset',
+                'Saldo tercatat',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: Colors.white70,
                   fontWeight: FontWeight.w600,
@@ -114,7 +114,7 @@ class DashboardBalanceCard extends ConsumerWidget {
             children: [
               Expanded(
                 child: _SummaryMetric(
-                  label: 'Pemasukan',
+                  label: 'Pemasukan nyata',
                   value: totalIncome,
                   icon: Icons.south_west_rounded,
                   tint: const Color(0xFFBBD0FF),
@@ -124,7 +124,7 @@ class DashboardBalanceCard extends ConsumerWidget {
               const SizedBox(width: 14),
               Expanded(
                 child: _SummaryMetric(
-                  label: 'Pengeluaran',
+                  label: 'Pengeluaran nyata',
                   value: totalExpense,
                   icon: Icons.north_east_rounded,
                   tint: const Color(0xFFFFC1B8),

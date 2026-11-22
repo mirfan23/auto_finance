@@ -87,13 +87,16 @@ class FinalizePendingUseCase {
   final SaveTransactionUseCase saveTransaction;
 
   final MerchantCategoryRuleDao merchantRules;
+  final DateTime Function() _now;
   Future<void> _categoryQueue = Future.value();
+  Future<void> _finalizationQueue = Future.value();
 
   FinalizePendingUseCase({
     required this.pendingDao,
     required this.saveTransaction,
     required this.merchantRules,
-  });
+    DateTime Function() now = DateTime.now,
+  }) : _now = now;
 
   Future<void> _suggestCategory(Transaction transaction) async {
     if (transaction.type == TransactionType.transfer ||
@@ -138,81 +141,59 @@ class FinalizePendingUseCase {
     }
   }
 
-  Future<List<String>> execute() async {
-    print("🟣 FINALIZE START");
+  Future<List<String>> execute() {
+    final task = _finalizationQueue.then((_) => _finalizeReady());
+    // A failed scan still reaches its caller. Future scans must remain usable.
+    _finalizationQueue = task.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return task;
+  }
 
+  Future<List<String>> _finalizeReady() async {
     final pendingList = await pendingDao.getPending();
-
-    print("🟣 PENDING COUNT => ${pendingList.length}");
-
-    final now = DateTime.now();
-
+    final cutoff = _now().subtract(timeout);
     final finalizedIds = <String>[];
+    final transactionDao = saveTransaction.transactionDao;
 
-    for (final trx in pendingList) {
-      final age = now.difference(trx.time);
-
-      print(
-        "🟣 CHECK PENDING => "
-        "${trx.bank} | "
-        "${trx.amount} | "
-        "age=${age.inMilliseconds}ms",
-      );
-
-      if (age < timeout) {
-        print("⏳ TOO YOUNG - SKIP");
-        continue;
-      }
-
-      //--------------------------------------------------
-      // Save transaction
-      //--------------------------------------------------
-      // print("🟡 SAVING SINGLE TRANSACTION");
-
-      // await saveTransaction.saveSingle(trx);
-
-      // //--------------------------------------------------
-      // // Remove pending
-      // //--------------------------------------------------
-
-      // await pendingDao.delete(trx.id);
-
-      // print("🔍 PENDING COUNT => ${pendingList.length}");
-
-      // print(
-      //   "✅ SINGLE CREATED => "
-      //   "${trx.bank} | "
-      //   "${trx.amount}",
-      // );
+    for (final candidate in pendingList) {
+      if (candidate.time.isAfter(cutoff)) continue;
       try {
-        await saveTransaction.saveSingle(trx);
+        Transaction? savedSingle;
+        final finalized = await pendingDao.db.transaction(() async {
+          final current = await pendingDao.getPendingById(candidate.id);
+          if (current == null || current.time.isAfter(cutoff)) return false;
 
-        print(
-          "✅ SINGLE TRANSACTION SAVED => "
-          "${trx.id}",
-        );
+          // A matching transfer may have committed before its pending legs
+          // were cleared. Only a saved transfer naming this ID can skip the single.
+          if (!await transactionDao.hasSavedTransferForLeg(current.id)) {
+            await saveTransaction.saveSingle(current);
+            savedSingle = current;
+          }
+          await pendingDao.delete(current.id);
+          return true;
+        });
+        if (!finalized) continue;
+        finalizedIds.add(candidate.id);
 
-        await pendingDao.delete(trx.id);
-
-        print(
-          "🗑️ PENDING DELETED => "
-          "${trx.id}",
-        );
-
-        finalizedIds.add(trx.id);
-        if (trx.category == TransactionCategory.other &&
-            LocalAiService.isSupported) {
-          _categoryQueue = _categoryQueue.then((_) => _suggestCategory(trx));
+        if (savedSingle case final transaction?
+            when transaction.category == TransactionCategory.other &&
+                LocalAiService.isSupported) {
+          _categoryQueue = _categoryQueue.then(
+            (_) => _suggestCategory(transaction),
+          );
           unawaited(_categoryQueue);
         }
-      } catch (e, stack) {
-        print("❌ SAVE SINGLE FAILED");
-        print(e);
-        print(stack);
+      } catch (error, stack) {
+        developer.log(
+          'Finalisasi gagal untuk ${candidate.id}. Item tetap di antrean.',
+          name: 'TRANSACTION_FINALIZATION',
+          error: error,
+          stackTrace: stack,
+        );
       }
     }
-    print("🟣 FINALIZE END");
-
     return finalizedIds;
   }
 }

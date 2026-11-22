@@ -32,7 +32,8 @@ class DashboardWalletPreviewSection extends ConsumerWidget {
               ),
               TextButton(
                 onPressed: () {
-                  ref.read(bottomNavIndexProvider.notifier).state = 2;
+                  ref.read(bottomNavIndexProvider.notifier).state =
+                      AppTab.wallets;
                 },
                 child: const Text("Semua dompet"),
               ),

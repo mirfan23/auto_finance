@@ -52,7 +52,7 @@ interface NotificationDao {
 
 
     @Insert
-    fun insert(notification: NotificationEntity)
+    fun insert(notification: NotificationEntity): Long
 
     @Query("""
         SELECT EXISTS(

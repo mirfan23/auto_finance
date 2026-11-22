@@ -26,9 +26,10 @@ import 'package:intl/intl.dart';
 enum _HistoryFilter { all, recorded, noTransaction, actionable, processing, needsConfirmation }
 
 class NotificationHistoryPage extends ConsumerStatefulWidget {
-  const NotificationHistoryPage({super.key, this.attentionOnly = false});
+  const NotificationHistoryPage({super.key, this.attentionOnly = false, this.focusNotificationId});
 
   final bool attentionOnly;
+  final int? focusNotificationId;
 
   @override
   ConsumerState<NotificationHistoryPage> createState() => _NotificationHistoryPageState();
@@ -57,6 +58,32 @@ class _NotificationHistoryPageState extends ConsumerState<NotificationHistoryPag
 
   @override
   Widget build(BuildContext context) {
+    final reviews = ref.watch(actionableNotificationsProvider);
+    final focusedId = widget.focusNotificationId;
+    if (focusedId != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Tinjau transaksi')),
+        body: reviews.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => _HistoryError(error: error, onRetry: () => ref.invalidate(actionableNotificationsProvider)),
+          data: (rows) {
+            final item = rows.where((item) => item.id == focusedId).firstOrNull;
+            if (item == null) return const Center(child: Text('Notifikasi ini tidak lagi memerlukan tindakan.'));
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                _NotificationCard(
+                  entry: _HistoryEntry(notification: item, transaction: null, handedToFlutter: true, ignored: false, needsReview: true),
+                  onDraft: () => _openDraft(item),
+                  onDismiss: () => _dismiss(item),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+    }
+
     ref.listen(notificationStreamProvider, (_, _) {
       ref.invalidate(notificationHistoryProvider);
     });
@@ -103,7 +130,7 @@ class _NotificationHistoryPageState extends ConsumerState<NotificationHistoryPag
             loading: () => const Center(child: CircularProgressIndicator(color: AppColors.forest)),
             error: (error, _) =>
                 _HistoryError(error: error, onRetry: () => ref.invalidate(notificationHistoryProvider)),
-            data: (logs) => _buildHistory(historyState, savedTransactions, logs, attentionCounts, pending),
+            data: (logs) => _buildHistory(historyState, savedTransactions, logs, attentionCounts, pending, reviews.valueOrNull ?? const []),
           ),
         ),
       ),
@@ -116,8 +143,15 @@ class _NotificationHistoryPageState extends ConsumerState<NotificationHistoryPag
     List<NotificationLogsTableData> logs,
     NotificationAttentionCounts? attentionCounts,
     AsyncValue<NotificationAttentionCounts>? pending,
+    List<ReceivedNotification> reviews,
   ) {
-    final items = historyState.notifications;
+    final reviewIds = reviews.map((item) => item.id).toSet();
+    final loaded = historyState.notifications.map((item) => item.id).toSet();
+    final items = [
+      ...historyState.notifications,
+      if (widget.attentionOnly)
+        ...reviews.where((item) => !loaded.contains(item.id)),
+    ];
     final logFingerprints = logs.map((log) => log.fingerprint).toSet();
     final relevantItems = items.where((notification) => _isRelevantNotification(notification)).toList();
     final ignoredTexts = ref.read(ignoredNotificationTextsProvider).valueOrNull ?? const <String>{};
@@ -128,6 +162,7 @@ class _NotificationHistoryPageState extends ConsumerState<NotificationHistoryPag
         transaction: findNotificationTransaction(notification, transactions),
         ignored: dao.matchesIgnoredNotification(notificationReviewText(notification), ignoredTexts),
         handedToFlutter: logFingerprints.contains(_fingerprint(notification)),
+        needsReview: reviewIds.contains(notification.id),
       );
     }
     final entries = relevantItems.map(toEntry).toList();
@@ -136,7 +171,7 @@ class _NotificationHistoryPageState extends ConsumerState<NotificationHistoryPag
     final recordedCount = dateFilteredEntries.where((entry) => entry.transaction != null).length;
     final processingEntries = pending == null
         ? dateFilteredEntries.where((entry) =>
-            entry.transaction == null && !entry.ignored && !entry.notification.processed).toList()
+            entry.transaction == null && !entry.ignored && !entry.needsReview && !entry.notification.processed).toList()
         : (pending.valueOrNull?.pendingNotifications ?? const <ReceivedNotification>[])
             .where((notification) => _dateFilter.contains(notification.time))
             .map(toEntry).toList();
@@ -144,7 +179,7 @@ class _NotificationHistoryPageState extends ConsumerState<NotificationHistoryPag
     final canLoadMore = !processingOnly &&
         (historyState.hasMore || historyState.loadMoreError != null);
     final confirmationEntries = dateFilteredEntries
-        .where((entry) => entry.transaction == null && !entry.ignored && entry.notification.processed)
+        .where((entry) => entry.transaction == null && !entry.ignored && entry.needsReview)
         .toList();
     final useGlobalCounts = widget.attentionOnly && _dateFilter.kind == DateFilterKind.all && attentionCounts != null;
     final processingCount = processingEntries.length;
@@ -288,8 +323,8 @@ class _NotificationHistoryPageState extends ConsumerState<NotificationHistoryPag
                   return _NotificationCard(
                     key: ValueKey(entry.notification.id),
                     entry: entry,
-                    onDraft: widget.attentionOnly ? () => _openDraft(entry.notification) : null,
-                    onDismiss: widget.attentionOnly ? () => _dismiss(entry.notification) : null,
+                    onDraft: widget.attentionOnly && entry.needsReview ? () => _openDraft(entry.notification) : null,
+                    onDismiss: widget.attentionOnly && entry.needsReview ? () => _dismiss(entry.notification) : null,
                   );
                 }
 
@@ -404,12 +439,13 @@ class _NotificationHistoryPageState extends ConsumerState<NotificationHistoryPag
 }
 
 class _HistoryEntry {
-  const _HistoryEntry({required this.notification, required this.transaction, required this.handedToFlutter, required this.ignored});
+  const _HistoryEntry({required this.notification, required this.transaction, required this.handedToFlutter, required this.ignored, required this.needsReview});
 
   final ReceivedNotification notification;
   final Transaction? transaction;
   final bool handedToFlutter;
   final bool ignored;
+  final bool needsReview;
 }
 
 class _FilterChip extends StatelessWidget {
@@ -497,6 +533,8 @@ class _NotificationCard extends StatelessWidget {
             _LinkedTransaction(transaction: transaction)
           else if (entry.ignored)
             const _ExplanationNote(text: 'Ditandai bukan transaksi.')
+          else if (entry.needsReview)
+            const _ExplanationNote(text: 'Pesan ini belum cukup jelas untuk dicatat otomatis.')
           else if (notification.processed && entry.handedToFlutter)
             const _ExplanationNote(
               text:
@@ -542,6 +580,13 @@ class _NotificationCard extends StatelessWidget {
         label: 'Ditandai bukan transaksi',
         color: AppColors.muted,
         icon: Icons.block_outlined,
+      );
+    }
+    if (entry.needsReview) {
+      return const _NotificationStatus(
+        label: 'Perlu konfirmasi',
+        color: Color(0xFFB7791F),
+        icon: Icons.warning_amber_rounded,
       );
     }
     if (!entry.notification.processed) {

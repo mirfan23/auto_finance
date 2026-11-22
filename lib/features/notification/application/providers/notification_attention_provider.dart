@@ -39,6 +39,38 @@ final ignoredNotificationTextsProvider =
 String notificationReviewText(ReceivedNotification notification) =>
     notification.text.trim().isEmpty ? notification.title : notification.text;
 
+final notificationReviewRequestsProvider =
+    StreamProvider.autoDispose<List<ReceivedNotification>>((ref) {
+      return ref
+          .watch(transactionDaoProvider)
+          .watchNotificationReviewRequests()
+          .map(
+            (rows) =>
+                rows.map(ReceivedNotification.fromMap).toList()
+                  ..sort((a, b) => b.timestamp.compareTo(a.timestamp)),
+          );
+    });
+
+final actionableNotificationsProvider =
+    FutureProvider.autoDispose<List<ReceivedNotification>>((ref) async {
+      final requests = ref.watch(notificationReviewRequestsProvider.future);
+      final transactions = ref.watch(transactionStreamProvider.future);
+      final ignored = ref.watch(ignoredNotificationTextsProvider.future);
+      final dao = ref.watch(transactionDaoProvider);
+      final saved = await transactions;
+      final ignoredTexts = await ignored;
+      return (await requests)
+          .where(
+            (item) =>
+                !dao.matchesIgnoredNotification(
+                  notificationReviewText(item),
+                  ignoredTexts,
+                ) &&
+                findNotificationTransaction(item, saved) == null,
+          )
+          .toList();
+    });
+
 final notificationAttentionCountsProvider = notificationSummaryProvider(false);
 final pendingNotificationCountsProvider = notificationSummaryProvider(true);
 
@@ -46,6 +78,7 @@ final notificationSummaryProvider = FutureProvider.autoDispose
     .family<NotificationAttentionCounts, bool>((ref, pendingOnly) async {
       ref.listen(notificationStreamProvider, (_, _) => ref.invalidateSelf());
 
+      final reviewsFuture = ref.watch(actionableNotificationsProvider.future);
       final transactionsFuture = ref.watch(transactionStreamProvider.future);
       final ignoredFuture = ref.watch(ignoredNotificationTextsProvider.future);
       final dao = ref.watch(transactionDaoProvider);
@@ -57,7 +90,7 @@ final notificationSummaryProvider = FutureProvider.autoDispose
       var offset = 0;
       var processing = 0;
       final pendingNotifications = <ReceivedNotification>[];
-      var needsConfirmation = 0;
+      final reviewIds = (await reviewsFuture).map((item) => item.id).toSet();
       var linked = 0;
       DateTime? lastReceived;
       const batchSize = 200;
@@ -87,9 +120,7 @@ final notificationSummaryProvider = FutureProvider.autoDispose
           )) {
             continue;
           }
-          if (notification.processed) {
-            needsConfirmation++;
-          } else {
+          if (!notification.processed && !reviewIds.contains(notification.id)) {
             processing++;
             if (pendingOnly) pendingNotifications.add(notification);
           }
@@ -102,7 +133,7 @@ final notificationSummaryProvider = FutureProvider.autoDispose
       return NotificationAttentionCounts(
         processing: processing,
         pendingNotifications: List.unmodifiable(pendingNotifications),
-        needsConfirmation: needsConfirmation,
+        needsConfirmation: reviewIds.length,
         linked: linked,
         lastReceived: lastReceived,
       );

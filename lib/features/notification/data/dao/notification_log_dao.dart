@@ -36,24 +36,18 @@ class NotificationLogDao {
         )
         .toString();
 
-    if (await exists(fingerprint)) {
-      debugPrint("DUPLICATE SKIPPED");
-      return;
-    }
-
-    await db
-        .into(db.notificationLogsTable)
-        .insert(
-          NotificationLogsTableCompanion.insert(
-            packageName: data["packageName"] ?? "",
-            title: data["title"] ?? "",
-            rawText: data["text"] ?? "",
-            timestamp: data["timestamp"],
-            fingerprint: fingerprint,
-          ),
-        );
-
-    debugPrint("INSERT SUCCESS");
+    await db.transaction(() async {
+      if (await exists(fingerprint)) return;
+      await db.into(db.notificationLogsTable).insert(
+        NotificationLogsTableCompanion.insert(
+          packageName: data["packageName"] ?? "",
+          title: data["title"] ?? "",
+          rawText: data["text"] ?? "",
+          timestamp: data["timestamp"],
+          fingerprint: fingerprint,
+        ),
+      );
+    });
   }
 
   Stream<List<NotificationLogsTableData>> watchAll() {
