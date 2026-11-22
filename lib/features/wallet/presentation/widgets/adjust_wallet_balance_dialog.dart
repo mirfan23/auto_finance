@@ -39,15 +39,22 @@ class _AdjustWalletBalanceDialogState
 
   @override
   Widget build(BuildContext context) {
+    final wallet =
+        ref
+            .watch(walletStreamProvider)
+            .valueOrNull
+            ?.where((wallet) => wallet.id == widget.wallet.id)
+            .firstOrNull ??
+        widget.wallet;
     return AlertDialog(
-      title: Text('Sesuaikan saldo ${widget.wallet.name}'),
+      title: Text('Rekonsiliasi saldo ${wallet.name}'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Saldo di aplikasi saat ini: ${FormatterHelper.formatRupiah(widget.wallet.balance)}',
+              'Saldo di aplikasi saat ini: ${FormatterHelper.formatRupiah(wallet.balance)}',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 18),
@@ -64,6 +71,22 @@ class _AdjustWalletBalanceDialogState
                 prefixText: 'Rp ',
                 prefixIcon: Icon(Icons.account_balance_wallet_outlined),
               ),
+            ),
+            const SizedBox(height: 12),
+            ValueListenableBuilder(
+              valueListenable: _balanceController,
+              builder: (context, value, _) {
+                if (value.text.trim().isEmpty) return const SizedBox.shrink();
+                final difference =
+                    FormatterHelper.parseCurrency(value.text) - wallet.balance;
+                final sign = difference < 0 ? '−' : '+';
+                return Text(
+                  difference == 0
+                      ? 'Saldo sudah cocok'
+                      : 'Selisih: $sign${FormatterHelper.formatRupiah(difference.abs())}',
+                  style: Theme.of(context).textTheme.titleSmall,
+                );
+              },
             ),
             const SizedBox(height: 12),
             TextField(
@@ -85,7 +108,7 @@ class _AdjustWalletBalanceDialogState
                 borderRadius: BorderRadius.circular(14),
               ),
               child: const Text(
-                'Transaksi tetap utuh. Perubahan saldo ini akan tersimpan di riwayat penyesuaian.',
+                'Jika disimpan, selisih akan dicatat di riwayat penyesuaian saldo.',
                 style: TextStyle(color: AppColors.forestDark, height: 1.4),
               ),
             ),
@@ -98,14 +121,14 @@ class _AdjustWalletBalanceDialogState
           child: const Text('Batal'),
         ),
         FilledButton(
-          onPressed: _saving ? null : _save,
+          onPressed: _saving ? null : () => _save(wallet.balance),
           child: Text(_saving ? 'Menyimpan…' : 'Simpan saldo'),
         ),
       ],
     );
   }
 
-  Future<void> _save() async {
+  Future<void> _save(int expectedBalance) async {
     final raw = _balanceController.text.trim();
     if (raw.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -123,9 +146,16 @@ class _AdjustWalletBalanceDialogState
             walletId: widget.wallet.id,
             walletName: widget.wallet.name,
             newBalance: newBalance,
+            expectedBalance: expectedBalance,
             note: _noteController.text,
           );
       if (mounted) Navigator.pop(context, changed);
+    } on StateError catch (error) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message.toString())));
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);

@@ -142,6 +142,7 @@ class WalletDao {
     required String walletId,
     required String walletName,
     required int newBalance,
+    int? expectedBalance,
     required String note,
   }) {
     return db.transaction(() async {
@@ -149,6 +150,9 @@ class WalletDao {
         db.walletTable,
       )..where((table) => table.id.equals(walletId))).getSingleOrNull();
       if (wallet == null) throw StateError('Dompet tidak ditemukan.');
+      if (expectedBalance != null && wallet.balance != expectedBalance) {
+        throw StateError('Saldo berubah. Periksa kembali selisihnya.');
+      }
       if (wallet.balance == newBalance) return false;
 
       await updateBalance(walletId, newBalance);

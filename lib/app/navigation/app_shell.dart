@@ -1,3 +1,4 @@
+import 'package:auto_finance/features/notification/presentation/widgets/notification_access_intro.dart';
 import 'package:auto_finance/app/navigation/bottomnav_provider.dart';
 import 'package:auto_finance/features/analytics/presentation/pages/analytics_page.dart';
 import 'package:auto_finance/features/settings/presentation/pages/settings_page.dart';
@@ -21,7 +22,9 @@ class AppShell extends ConsumerWidget {
     final index = ref.watch(bottomNavIndexProvider);
 
     return Scaffold(
-      body: IndexedStack(index: index, children: _pages),
+      body: NotificationAccessIntro(
+        child: IndexedStack(index: index, children: _pages),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: index,
         onDestinationSelected: (value) {

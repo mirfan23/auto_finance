@@ -18,6 +18,33 @@ class NotificationDbService {
         .toList();
   }
 
+  static Future<List<Map<String, dynamic>>> getRelevantNotifications({
+    required List<String> aiPackages,
+    required bool pendingOnly,
+    required int offset,
+    required int limit,
+  }) async {
+    final rows = await _channel
+        .invokeListMethod<Map<dynamic, dynamic>>('getRelevantNotifications', {
+          'aiPackages': aiPackages,
+          'pendingOnly': pendingOnly,
+          'offset': offset,
+          'limit': limit,
+        });
+    return rows?.map(Map<String, dynamic>.from).toList() ?? const [];
+  }
+
+  static Future<List<Map<String, dynamic>>> getNotificationsByIds(
+    List<int> ids,
+  ) async {
+    if (ids.isEmpty) return const [];
+    final rows = await _channel.invokeListMethod<Map<dynamic, dynamic>>(
+      'getNotificationsByIds',
+      {'ids': ids},
+    );
+    return rows?.map(Map<String, dynamic>.from).toList() ?? const [];
+  }
+
   static Future<List<Map<String, dynamic>>> getPendingNotifications({
     required int afterId,
     int limit = 50,
@@ -74,8 +101,7 @@ class NotificationDbService {
   static Future<int> markUnknownPackagesProcessed(
     List<String> knownPackageHints, {
     List<String> selectedPackages = const [],
-  }
-  ) async {
+  }) async {
     final result = await _channel.invokeMethod<int>(
       'markUnknownPackagesProcessed',
       {

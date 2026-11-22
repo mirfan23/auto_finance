@@ -1,3 +1,7 @@
+import 'package:auto_finance/features/transaction/domain/entities/transaction_categories.dart';
+import 'package:auto_finance/core/services/notification_db_service.dart';
+import 'package:auto_finance/features/notification/domain/entities/received_notification.dart';
+import 'package:auto_finance/features/notification/application/providers/notification_attention_provider.dart';
 import 'package:auto_finance/core/helpers/category_helper.dart';
 import 'package:auto_finance/features/transaction/domain/entities/transaction.dart';
 import 'package:auto_finance/features/transaction/application/providers/transaction_provider.dart';
@@ -7,6 +11,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fx_helper/formatter_helper.dart';
 import 'package:intl/intl.dart';
+
+final _originalNotificationsProvider = FutureProvider.autoDispose
+    .family<List<ReceivedNotification>, String>((ref, transactionId) async {
+      final ids = RegExp(r'(?:^|_)notification_([0-9]+)(?=_|$)')
+          .allMatches(transactionId)
+          .map((match) => int.tryParse(match.group(1)!))
+          .whereType<int>()
+          .toList();
+      final rows = await NotificationDbService.getNotificationsByIds(ids);
+      return rows.map(ReceivedNotification.fromMap).toList();
+    });
 
 class TransactionDetailPage extends ConsumerWidget {
   final String transactionId;
@@ -26,6 +41,12 @@ class TransactionDetailPage extends ConsumerWidget {
           if (transaction == null) {
             return const Center(child: Text("Transaksi tidak ditemukan"));
           }
+          final isReviewedTransfer = transaction.id.startsWith(
+            'transfer_reviewed_',
+          );
+          final hasArchivedNotification = RegExp(
+            r'(?:^|_)notification_\d+(?=_|$)',
+          ).hasMatch(transaction.id);
           final isNotificationTransaction =
               transaction.id.startsWith('notification_') ||
               transaction.id.startsWith('transfer_notification_');
@@ -37,7 +58,7 @@ class TransactionDetailPage extends ConsumerWidget {
                 radius: 36,
                 backgroundColor: CategoryHelper.color(
                   transaction.category,
-                ).withOpacity(.15),
+                ).withValues(alpha: .15),
                 child: Icon(
                   CategoryHelper.icon(transaction.category),
                   size: 36,
@@ -57,7 +78,7 @@ class TransactionDetailPage extends ConsumerWidget {
                 ),
               ),
 
-              const SizedBox(height: 30),
+              const SizedBox(height: 16),
 
               OutlinedButton.icon(
                 onPressed: () => _editTransaction(context, ref, transaction),
@@ -65,7 +86,13 @@ class TransactionDetailPage extends ConsumerWidget {
                 label: const Text('Edit transaksi'),
               ),
 
-              if (transaction.rawText.endsWith('(input manual)')) ...[
+              if (!isReviewedTransfer &&
+                  !isNotificationTransaction &&
+                  (transaction.rawText.endsWith('(input manual)') ||
+                      (transaction.rawText.endsWith(')') &&
+                          transaction.rawText.contains(
+                            ' (input manual AI: ',
+                          )))) ...[
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
@@ -93,7 +120,12 @@ class TransactionDetailPage extends ConsumerWidget {
 
               const SizedBox(height: 24),
 
-              _item("Kategori", CategoryHelper.title(transaction.category)),
+              _item(
+                "Kategori",
+                transaction.category == TransactionCategory.other
+                    ? '${CategoryHelper.title(transaction.category)} · Perlu ditinjau'
+                    : CategoryHelper.title(transaction.category),
+              ),
 
               _item("Bank", transaction.bank),
 
@@ -112,28 +144,14 @@ class TransactionDetailPage extends ConsumerWidget {
 
               const SizedBox(height: 24),
 
-              const Text(
-                "Notifikasi lengkap",
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-
-              const SizedBox(height: 8),
-
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
+              if (isNotificationTransaction ||
+                  (isReviewedTransfer && hasArchivedNotification))
+                _OriginalNotificationSection(transaction: transaction)
+              else if (transaction.rawText.trim().isNotEmpty)
+                _MessageCard(
+                  label: 'Catatan transaksi',
+                  text: transaction.rawText,
                 ),
-                child: SelectableText(
-                  transaction.rawText,
-                  style: const TextStyle(height: 1.5),
-                ),
-              ),
             ],
           );
         },
@@ -260,7 +278,7 @@ class TransactionDetailPage extends ConsumerWidget {
 
   Widget _item(String title, String value) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
           SizedBox(
@@ -272,4 +290,78 @@ class TransactionDetailPage extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _OriginalNotificationSection extends ConsumerWidget {
+  const _OriginalNotificationSection({required this.transaction});
+
+  final Transaction transaction;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final originals = ref.watch(_originalNotificationsProvider(transaction.id));
+    final fallback = _MessageCard(
+      label: 'Teks tersimpan di transaksi',
+      text: transaction.rawText.trim().isEmpty
+          ? 'Teks notifikasi tidak tersedia.'
+          : transaction.rawText,
+    );
+    return originals.when(
+      loading: () => const LinearProgressIndicator(),
+      error: (_, _) => fallback,
+      data: (messages) {
+        final verified = messages
+            .where(
+              (message) =>
+                  findNotificationTransaction(message, [transaction]) != null,
+            )
+            .toList();
+        if (verified.isEmpty) return fallback;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Notifikasi asli',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            for (final message in verified)
+              _MessageCard(
+                label: message.title.isEmpty
+                    ? message.packageName
+                    : message.title,
+                text: message.text.isEmpty
+                    ? 'Tidak ada isi pesan.'
+                    : message.text,
+              ),
+            if (transaction.id.startsWith('transfer_') && verified.length < 2)
+              fallback,
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _MessageCard extends StatelessWidget {
+  const _MessageCard({required this.label, required this.text});
+
+  final String label;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.only(bottom: 8),
+    child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 6),
+          SelectableText(text, style: const TextStyle(height: 1.5)),
+        ],
+      ),
+    ),
+  );
 }

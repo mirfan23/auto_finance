@@ -1,1 +1,9 @@
-enum TransactionActionResult { processed, duplicate, waitingPair, waitingWallet, notTransaction, failed }
+enum TransactionActionResult {
+  processed,
+  duplicate,
+  waitingPair,
+  waitingWallet,
+  waitingReview,
+  notTransaction,
+  failed,
+}

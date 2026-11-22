@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ComponentName
 import android.content.pm.PackageManager
+import android.util.Log
 
 class BootReceiver : BroadcastReceiver() {
 
@@ -31,7 +32,13 @@ class BootReceiver : BroadcastReceiver() {
                 PackageManager.DONT_KILL_APP
             )
 
-            NotificationAccessCheckWorker.schedule(context)
+            try {
+                NotificationAccessCheckWorker.schedule(context)
+            } catch (error: IllegalStateException) {
+                // Backup and restore can start the process without AndroidX
+                // startup providers. MainActivity schedules the check on launch.
+                Log.w("BootReceiver", "Notification check scheduling deferred", error)
+            }
         }
     }
 }

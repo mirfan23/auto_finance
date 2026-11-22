@@ -25,17 +25,17 @@ class SaveTransactionUseCase {
       "${trx.bank} | "
       "${trx.amount}",
     );
-    final inserted = await transactionDao.insert(
-      trx,
-      allowExactDuplicate: allowExactDuplicate,
-    );
-    if (!inserted) {
-      print("⛔ DUPLICATE SAVE SKIPPED; WALLET BALANCE UNCHANGED");
-      return;
-    }
-    print("✅ TRANSACTION DAO INSERT SUCCESS");
-    await applyTransaction(trx);
-    print("✅ WALLET BALANCE APPLIED");
+    await transactionDao.db.transaction(() async {
+      final inserted = await transactionDao.insert(
+        trx,
+        allowExactDuplicate: allowExactDuplicate,
+      );
+      if (!inserted) {
+        print("⛔ DUPLICATE SAVE SKIPPED; WALLET BALANCE UNCHANGED");
+        return;
+      }
+      await applyTransaction(trx);
+    });
   }
 
   //----------------------------------------------------------

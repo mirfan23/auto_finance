@@ -47,6 +47,10 @@ import androidx.sqlite.db.SupportSQLiteQuery
 @Dao
 interface NotificationDao {
 
+    @Query("SELECT * FROM notification_logs WHERE id IN (:ids) ORDER BY timestamp, id")
+    fun getByIds(ids: List<Long>): List<NotificationEntity>
+
+
     @Insert
     fun insert(notification: NotificationEntity)
 
@@ -175,6 +179,25 @@ interface NotificationDao {
         LIMIT :limit OFFSET :offset
     """)
     fun getAll(limit: Int, offset: Int): List<NotificationEntity>
+
+    @Query("""
+        SELECT *
+        FROM notification_logs
+        WHERE (:pendingOnly = 0 OR processed = 0)
+          AND (
+              lower(packageName) LIKE '%jago%' OR lower(packageName) LIKE '%bca%'
+              OR lower(packageName) LIKE '%gojek%' OR lower(packageName) LIKE '%gopay%'
+              OR lower(packageName) LIKE '%shopee%' OR packageName IN (:aiPackages)
+          )
+        ORDER BY timestamp DESC, id DESC
+        LIMIT :limit OFFSET :offset
+    """)
+    fun getRelevantNotifications(
+        aiPackages: List<String>,
+        pendingOnly: Boolean,
+        limit: Int,
+        offset: Int
+    ): List<NotificationEntity>
 }
 
 data class NotificationSourceCount(

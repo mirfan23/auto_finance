@@ -1,29 +1,52 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:auto_finance/app/app.dart';
+import 'package:auto_finance/features/analytics/presentation/pages/analytics_page.dart';
+import 'package:auto_finance/features/transaction/application/providers/transaction_provider.dart';
+import 'package:auto_finance/features/wallet/application/providers/wallet_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Widget _analytics({bool openPayday = false}) => ProviderScope(
+  overrides: [
+    transactionStreamProvider.overrideWith((ref) => Stream.value([])),
+    walletStreamProvider.overrideWith((ref) => Stream.value([])),
+  ],
+  child: MaterialApp(home: AnalyticsPage(openPayday: openPayday)),
+);
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('Analitik starts with Arus kas and restores the last tab', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(_analytics());
+    await tester.pumpAndSettle();
+    TabController controller() =>
+        tester.widget<TabBar>(find.byType(TabBar)).controller!;
+    expect(controller().index, 0);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(TabBar),
+        matching: find.text('Pemasukan'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller().index, 2);
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(_analytics());
+    await tester.pumpAndSettle();
+    expect(controller().index, 2);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets('The payday shortcut opens Siklus Gajian', (tester) async {
+    SharedPreferences.setMockInitialValues({'analytics_last_tab': 'expense'});
+    await initializeDateFormatting('id');
+    await tester.pumpWidget(_analytics(openPayday: true));
+    await tester.pumpAndSettle();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    final tabs = tester.widget<TabBar>(find.byType(TabBar));
+    expect((tabs.tabs[tabs.controller!.index] as Tab).text, 'Siklus Gajian');
   });
 }

@@ -133,6 +133,7 @@ class NotificationSyncProvider {
               break;
 
             case TransactionActionResult.waitingPair:
+            case TransactionActionResult.waitingReview:
             case TransactionActionResult.waitingWallet:
             case TransactionActionResult.failed:
               stillWaiting++;

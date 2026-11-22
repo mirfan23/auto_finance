@@ -9,11 +9,13 @@ class DateFilterBar extends StatelessWidget {
     required this.selection,
     required this.onChanged,
     this.horizontalPadding = 20,
+    this.bottomPadding = 8,
   });
 
   final DateFilterSelection selection;
   final ValueChanged<DateFilterSelection> onChanged;
   final double horizontalPadding;
+  final double bottomPadding;
 
   Future<void> _openFilterMenu(BuildContext context) async {
     final choice = await showModalBottomSheet<DateFilterKind>(
@@ -32,16 +34,10 @@ class DateFilterBar extends StatelessWidget {
               Container(
                 width: 38,
                 height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.line,
-                  borderRadius: BorderRadius.circular(4),
-                ),
+                decoration: BoxDecoration(color: AppColors.line, borderRadius: BorderRadius.circular(4)),
               ),
               const SizedBox(height: 12),
-              Text(
-                'Filter tanggal',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
+              Text('Filter tanggal', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
               _option(
                 context: sheetContext,
@@ -103,9 +99,7 @@ class DateFilterBar extends StatelessWidget {
       leading: Icon(icon, color: AppColors.forest),
       title: Text(title),
       subtitle: Text(subtitle),
-      trailing: selection.kind == kind
-          ? const Icon(Icons.check_rounded, color: AppColors.forest)
-          : null,
+      trailing: selection.kind == kind ? const Icon(Icons.check_rounded, color: AppColors.forest) : null,
       onTap: () => Navigator.pop(context, kind),
     );
   }
@@ -117,10 +111,7 @@ class DateFilterBar extends StatelessWidget {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
-        final months = List.generate(
-          121,
-          (index) => DateTime(now.year, now.month - index),
-        );
+        final months = List.generate(121, (index) => DateTime(now.year, now.month - index));
         return SafeArea(
           child: Container(
             height: MediaQuery.sizeOf(sheetContext).height * 0.72,
@@ -134,16 +125,8 @@ class DateFilterBar extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
                   child: Row(
                     children: [
-                      Expanded(
-                        child: Text(
-                          'Pilih bulan',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => Navigator.pop(sheetContext),
-                        icon: const Icon(Icons.close),
-                      ),
+                      Expanded(child: Text('Pilih bulan', style: Theme.of(context).textTheme.titleLarge)),
+                      IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close)),
                     ],
                   ),
                 ),
@@ -158,15 +141,8 @@ class DateFilterBar extends StatelessWidget {
                           selection.month!.year == month.year &&
                           selection.month!.month == month.month;
                       return ListTile(
-                        title: Text(
-                          DateFormat('MMMM yyyy', 'id').format(month),
-                        ),
-                        trailing: selected
-                            ? const Icon(
-                                Icons.check_rounded,
-                                color: AppColors.forest,
-                              )
-                            : null,
+                        title: Text(DateFormat('MMMM yyyy', 'id').format(month)),
+                        trailing: selected ? const Icon(Icons.check_rounded, color: AppColors.forest) : null,
                         onTap: () => Navigator.pop(sheetContext, month),
                       );
                     },
@@ -221,7 +197,7 @@ class DateFilterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(horizontalPadding, 0, horizontalPadding, 8),
+      padding: EdgeInsets.fromLTRB(horizontalPadding, 0, horizontalPadding, bottomPadding),
       child: OutlinedButton.icon(
         onPressed: () => _openFilterMenu(context),
         icon: const Icon(Icons.calendar_month_outlined, size: 18),
@@ -229,10 +205,8 @@ class DateFilterBar extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.ink,
           side: const BorderSide(color: AppColors.line),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
         ),
       ),
     );

@@ -30,7 +30,9 @@ class NotificationAccessCheckWorker(context: Context, params: WorkerParameters) 
 
         Log.d("NOTIF_ACCESS_CHECK", "enabled=$enabled")
 
-        if (!enabled) {
+        if (enabled) {
+            recordAccessGranted(applicationContext)
+        } else if (accessHistory(applicationContext).getBoolean(ACCESS_GRANTED, false)) {
             showAccessRevokedNotification(applicationContext)
         }
 
@@ -91,6 +93,17 @@ class NotificationAccessCheckWorker(context: Context, params: WorkerParameters) 
         private const val CHANNEL_ID = "notification_access_alert"
         private const val ALERT_NOTIFICATION_ID = 9001
         private const val WORK_NAME = "notification_access_check"
+        private const val ACCESS_GRANTED = "access_was_granted"
+
+        private fun accessHistory(context: Context) =
+            context.getSharedPreferences("notification_access_history", Context.MODE_PRIVATE)
+
+        fun recordAccessGranted(context: Context) {
+            val prefs = accessHistory(context)
+            if (!prefs.getBoolean(ACCESS_GRANTED, false)) {
+                prefs.edit().putBoolean(ACCESS_GRANTED, true).apply()
+            }
+        }
 
         // Safe to call repeatedly (app open, boot) — KEEP means an already
         // scheduled periodic check is left alone instead of being reset.

@@ -284,7 +284,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Izin ini diperlukan agar Android dapat meneruskan notifikasi bank dan e-wallet ke Auto Finance. Transaksi yang dikenali akan disimpan di database aplikasi.',
+                  'Akses ini opsional. Jika diaktifkan, Auto Finance bisa membaca notifikasi bank dan e-wallet untuk mencatat transaksi otomatis di perangkat ini.',
                   style: Theme.of(
                     context,
                   ).textTheme.bodyMedium?.copyWith(height: 1.45),
@@ -348,6 +348,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
               subtitle: const Text('Unduh model dan pilih aplikasi bank/e-wallet'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => context.push('/settings/local-ai'),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.rule_folder_outlined, color: AppColors.forest),
+              title: const Text('Aturan kategori merchant'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => context.push('/settings/merchant-rules'),
             ),
           ),
           const SizedBox(height: 24),

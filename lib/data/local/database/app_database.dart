@@ -1,3 +1,4 @@
+import 'package:auto_finance/data/local/tables/recurring_bill_tables.dart';
 import 'package:auto_finance/data/local/tables/notification_log_table.dart';
 import 'package:auto_finance/data/local/tables/pending_transaction_table.dart';
 import 'package:auto_finance/data/local/tables/transaction_table.dart';
@@ -24,12 +25,16 @@ part 'app_database.g.dart';
     MonthlyBudgetsTable,
     MerchantCategoryRulesTable,
     IgnoredNotificationRulesTable,
+    RecurringBills,
+    RecurringBillPayments,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
+
+  AppDatabase.forTesting(QueryExecutor executor) : super(executor);
   @override
-  int get schemaVersion => 25;
+  int get schemaVersion => 26;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -85,6 +90,10 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from >= 19 && from < 25) {
         await m.createTable(ignoredNotificationRulesTable);
+      }
+      if (from >= 19 && from < 26) {
+        await m.createTable(recurringBills);
+        await m.createTable(recurringBillPayments);
       }
     },
   );

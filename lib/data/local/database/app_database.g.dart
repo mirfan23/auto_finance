@@ -3354,6 +3354,691 @@ class IgnoredNotificationRulesTableCompanion
   }
 }
 
+class $RecurringBillsTable extends RecurringBills
+    with TableInfo<$RecurringBillsTable, RecurringBill> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RecurringBillsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _walletIdMeta = const VerificationMeta(
+    'walletId',
+  );
+  @override
+  late final GeneratedColumn<String> walletId = GeneratedColumn<String>(
+    'wallet_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _monthlyMeta = const VerificationMeta(
+    'monthly',
+  );
+  @override
+  late final GeneratedColumn<bool> monthly = GeneratedColumn<bool>(
+    'monthly',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("monthly" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _firstDueMeta = const VerificationMeta(
+    'firstDue',
+  );
+  @override
+  late final GeneratedColumn<DateTime> firstDue = GeneratedColumn<DateTime>(
+    'first_due',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _estimateMeta = const VerificationMeta(
+    'estimate',
+  );
+  @override
+  late final GeneratedColumn<int> estimate = GeneratedColumn<int>(
+    'estimate',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    walletId,
+    monthly,
+    firstDue,
+    estimate,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'recurring_bills';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RecurringBill> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('wallet_id')) {
+      context.handle(
+        _walletIdMeta,
+        walletId.isAcceptableOrUnknown(data['wallet_id']!, _walletIdMeta),
+      );
+    }
+    if (data.containsKey('monthly')) {
+      context.handle(
+        _monthlyMeta,
+        monthly.isAcceptableOrUnknown(data['monthly']!, _monthlyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_monthlyMeta);
+    }
+    if (data.containsKey('first_due')) {
+      context.handle(
+        _firstDueMeta,
+        firstDue.isAcceptableOrUnknown(data['first_due']!, _firstDueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_firstDueMeta);
+    }
+    if (data.containsKey('estimate')) {
+      context.handle(
+        _estimateMeta,
+        estimate.isAcceptableOrUnknown(data['estimate']!, _estimateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_estimateMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  RecurringBill map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RecurringBill(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      walletId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}wallet_id'],
+      ),
+      monthly: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}monthly'],
+      )!,
+      firstDue: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}first_due'],
+      )!,
+      estimate: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}estimate'],
+      )!,
+    );
+  }
+
+  @override
+  $RecurringBillsTable createAlias(String alias) {
+    return $RecurringBillsTable(attachedDatabase, alias);
+  }
+}
+
+class RecurringBill extends DataClass implements Insertable<RecurringBill> {
+  final String id;
+  final String name;
+  final String? walletId;
+  final bool monthly;
+  final DateTime firstDue;
+  final int estimate;
+  const RecurringBill({
+    required this.id,
+    required this.name,
+    this.walletId,
+    required this.monthly,
+    required this.firstDue,
+    required this.estimate,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || walletId != null) {
+      map['wallet_id'] = Variable<String>(walletId);
+    }
+    map['monthly'] = Variable<bool>(monthly);
+    map['first_due'] = Variable<DateTime>(firstDue);
+    map['estimate'] = Variable<int>(estimate);
+    return map;
+  }
+
+  RecurringBillsCompanion toCompanion(bool nullToAbsent) {
+    return RecurringBillsCompanion(
+      id: Value(id),
+      name: Value(name),
+      walletId: walletId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(walletId),
+      monthly: Value(monthly),
+      firstDue: Value(firstDue),
+      estimate: Value(estimate),
+    );
+  }
+
+  factory RecurringBill.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RecurringBill(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      walletId: serializer.fromJson<String?>(json['walletId']),
+      monthly: serializer.fromJson<bool>(json['monthly']),
+      firstDue: serializer.fromJson<DateTime>(json['firstDue']),
+      estimate: serializer.fromJson<int>(json['estimate']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'walletId': serializer.toJson<String?>(walletId),
+      'monthly': serializer.toJson<bool>(monthly),
+      'firstDue': serializer.toJson<DateTime>(firstDue),
+      'estimate': serializer.toJson<int>(estimate),
+    };
+  }
+
+  RecurringBill copyWith({
+    String? id,
+    String? name,
+    Value<String?> walletId = const Value.absent(),
+    bool? monthly,
+    DateTime? firstDue,
+    int? estimate,
+  }) => RecurringBill(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    walletId: walletId.present ? walletId.value : this.walletId,
+    monthly: monthly ?? this.monthly,
+    firstDue: firstDue ?? this.firstDue,
+    estimate: estimate ?? this.estimate,
+  );
+  RecurringBill copyWithCompanion(RecurringBillsCompanion data) {
+    return RecurringBill(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      walletId: data.walletId.present ? data.walletId.value : this.walletId,
+      monthly: data.monthly.present ? data.monthly.value : this.monthly,
+      firstDue: data.firstDue.present ? data.firstDue.value : this.firstDue,
+      estimate: data.estimate.present ? data.estimate.value : this.estimate,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecurringBill(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('walletId: $walletId, ')
+          ..write('monthly: $monthly, ')
+          ..write('firstDue: $firstDue, ')
+          ..write('estimate: $estimate')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, name, walletId, monthly, firstDue, estimate);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RecurringBill &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.walletId == this.walletId &&
+          other.monthly == this.monthly &&
+          other.firstDue == this.firstDue &&
+          other.estimate == this.estimate);
+}
+
+class RecurringBillsCompanion extends UpdateCompanion<RecurringBill> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String?> walletId;
+  final Value<bool> monthly;
+  final Value<DateTime> firstDue;
+  final Value<int> estimate;
+  final Value<int> rowid;
+  const RecurringBillsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.walletId = const Value.absent(),
+    this.monthly = const Value.absent(),
+    this.firstDue = const Value.absent(),
+    this.estimate = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RecurringBillsCompanion.insert({
+    required String id,
+    required String name,
+    this.walletId = const Value.absent(),
+    required bool monthly,
+    required DateTime firstDue,
+    required int estimate,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       monthly = Value(monthly),
+       firstDue = Value(firstDue),
+       estimate = Value(estimate);
+  static Insertable<RecurringBill> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? walletId,
+    Expression<bool>? monthly,
+    Expression<DateTime>? firstDue,
+    Expression<int>? estimate,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (walletId != null) 'wallet_id': walletId,
+      if (monthly != null) 'monthly': monthly,
+      if (firstDue != null) 'first_due': firstDue,
+      if (estimate != null) 'estimate': estimate,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RecurringBillsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String?>? walletId,
+    Value<bool>? monthly,
+    Value<DateTime>? firstDue,
+    Value<int>? estimate,
+    Value<int>? rowid,
+  }) {
+    return RecurringBillsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      walletId: walletId ?? this.walletId,
+      monthly: monthly ?? this.monthly,
+      firstDue: firstDue ?? this.firstDue,
+      estimate: estimate ?? this.estimate,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (walletId.present) {
+      map['wallet_id'] = Variable<String>(walletId.value);
+    }
+    if (monthly.present) {
+      map['monthly'] = Variable<bool>(monthly.value);
+    }
+    if (firstDue.present) {
+      map['first_due'] = Variable<DateTime>(firstDue.value);
+    }
+    if (estimate.present) {
+      map['estimate'] = Variable<int>(estimate.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecurringBillsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('walletId: $walletId, ')
+          ..write('monthly: $monthly, ')
+          ..write('firstDue: $firstDue, ')
+          ..write('estimate: $estimate, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $RecurringBillPaymentsTable extends RecurringBillPayments
+    with TableInfo<$RecurringBillPaymentsTable, RecurringBillPayment> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RecurringBillPaymentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _billIdMeta = const VerificationMeta('billId');
+  @override
+  late final GeneratedColumn<String> billId = GeneratedColumn<String>(
+    'bill_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dueMeta = const VerificationMeta('due');
+  @override
+  late final GeneratedColumn<DateTime> due = GeneratedColumn<DateTime>(
+    'due',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _transactionIdMeta = const VerificationMeta(
+    'transactionId',
+  );
+  @override
+  late final GeneratedColumn<String> transactionId = GeneratedColumn<String>(
+    'transaction_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [billId, due, transactionId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'recurring_bill_payments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RecurringBillPayment> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('bill_id')) {
+      context.handle(
+        _billIdMeta,
+        billId.isAcceptableOrUnknown(data['bill_id']!, _billIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_billIdMeta);
+    }
+    if (data.containsKey('due')) {
+      context.handle(
+        _dueMeta,
+        due.isAcceptableOrUnknown(data['due']!, _dueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dueMeta);
+    }
+    if (data.containsKey('transaction_id')) {
+      context.handle(
+        _transactionIdMeta,
+        transactionId.isAcceptableOrUnknown(
+          data['transaction_id']!,
+          _transactionIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_transactionIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {billId, due};
+  @override
+  RecurringBillPayment map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RecurringBillPayment(
+      billId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bill_id'],
+      )!,
+      due: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}due'],
+      )!,
+      transactionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}transaction_id'],
+      )!,
+    );
+  }
+
+  @override
+  $RecurringBillPaymentsTable createAlias(String alias) {
+    return $RecurringBillPaymentsTable(attachedDatabase, alias);
+  }
+}
+
+class RecurringBillPayment extends DataClass
+    implements Insertable<RecurringBillPayment> {
+  final String billId;
+  final DateTime due;
+  final String transactionId;
+  const RecurringBillPayment({
+    required this.billId,
+    required this.due,
+    required this.transactionId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['bill_id'] = Variable<String>(billId);
+    map['due'] = Variable<DateTime>(due);
+    map['transaction_id'] = Variable<String>(transactionId);
+    return map;
+  }
+
+  RecurringBillPaymentsCompanion toCompanion(bool nullToAbsent) {
+    return RecurringBillPaymentsCompanion(
+      billId: Value(billId),
+      due: Value(due),
+      transactionId: Value(transactionId),
+    );
+  }
+
+  factory RecurringBillPayment.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RecurringBillPayment(
+      billId: serializer.fromJson<String>(json['billId']),
+      due: serializer.fromJson<DateTime>(json['due']),
+      transactionId: serializer.fromJson<String>(json['transactionId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'billId': serializer.toJson<String>(billId),
+      'due': serializer.toJson<DateTime>(due),
+      'transactionId': serializer.toJson<String>(transactionId),
+    };
+  }
+
+  RecurringBillPayment copyWith({
+    String? billId,
+    DateTime? due,
+    String? transactionId,
+  }) => RecurringBillPayment(
+    billId: billId ?? this.billId,
+    due: due ?? this.due,
+    transactionId: transactionId ?? this.transactionId,
+  );
+  RecurringBillPayment copyWithCompanion(RecurringBillPaymentsCompanion data) {
+    return RecurringBillPayment(
+      billId: data.billId.present ? data.billId.value : this.billId,
+      due: data.due.present ? data.due.value : this.due,
+      transactionId: data.transactionId.present
+          ? data.transactionId.value
+          : this.transactionId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecurringBillPayment(')
+          ..write('billId: $billId, ')
+          ..write('due: $due, ')
+          ..write('transactionId: $transactionId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(billId, due, transactionId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RecurringBillPayment &&
+          other.billId == this.billId &&
+          other.due == this.due &&
+          other.transactionId == this.transactionId);
+}
+
+class RecurringBillPaymentsCompanion
+    extends UpdateCompanion<RecurringBillPayment> {
+  final Value<String> billId;
+  final Value<DateTime> due;
+  final Value<String> transactionId;
+  final Value<int> rowid;
+  const RecurringBillPaymentsCompanion({
+    this.billId = const Value.absent(),
+    this.due = const Value.absent(),
+    this.transactionId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RecurringBillPaymentsCompanion.insert({
+    required String billId,
+    required DateTime due,
+    required String transactionId,
+    this.rowid = const Value.absent(),
+  }) : billId = Value(billId),
+       due = Value(due),
+       transactionId = Value(transactionId);
+  static Insertable<RecurringBillPayment> custom({
+    Expression<String>? billId,
+    Expression<DateTime>? due,
+    Expression<String>? transactionId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (billId != null) 'bill_id': billId,
+      if (due != null) 'due': due,
+      if (transactionId != null) 'transaction_id': transactionId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RecurringBillPaymentsCompanion copyWith({
+    Value<String>? billId,
+    Value<DateTime>? due,
+    Value<String>? transactionId,
+    Value<int>? rowid,
+  }) {
+    return RecurringBillPaymentsCompanion(
+      billId: billId ?? this.billId,
+      due: due ?? this.due,
+      transactionId: transactionId ?? this.transactionId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (billId.present) {
+      map['bill_id'] = Variable<String>(billId.value);
+    }
+    if (due.present) {
+      map['due'] = Variable<DateTime>(due.value);
+    }
+    if (transactionId.present) {
+      map['transaction_id'] = Variable<String>(transactionId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecurringBillPaymentsCompanion(')
+          ..write('billId: $billId, ')
+          ..write('due: $due, ')
+          ..write('transactionId: $transactionId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3372,6 +4057,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $MerchantCategoryRulesTableTable(this);
   late final $IgnoredNotificationRulesTableTable ignoredNotificationRulesTable =
       $IgnoredNotificationRulesTableTable(this);
+  late final $RecurringBillsTable recurringBills = $RecurringBillsTable(this);
+  late final $RecurringBillPaymentsTable recurringBillPayments =
+      $RecurringBillPaymentsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3385,6 +4073,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     monthlyBudgetsTable,
     merchantCategoryRulesTable,
     ignoredNotificationRulesTable,
+    recurringBills,
+    recurringBillPayments,
   ];
 }
 
@@ -5263,6 +5953,410 @@ typedef $$IgnoredNotificationRulesTableTableProcessedTableManager =
       IgnoredNotificationRulesTableData,
       PrefetchHooks Function()
     >;
+typedef $$RecurringBillsTableCreateCompanionBuilder =
+    RecurringBillsCompanion Function({
+      required String id,
+      required String name,
+      Value<String?> walletId,
+      required bool monthly,
+      required DateTime firstDue,
+      required int estimate,
+      Value<int> rowid,
+    });
+typedef $$RecurringBillsTableUpdateCompanionBuilder =
+    RecurringBillsCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String?> walletId,
+      Value<bool> monthly,
+      Value<DateTime> firstDue,
+      Value<int> estimate,
+      Value<int> rowid,
+    });
+
+class $$RecurringBillsTableFilterComposer
+    extends Composer<_$AppDatabase, $RecurringBillsTable> {
+  $$RecurringBillsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get walletId => $composableBuilder(
+    column: $table.walletId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get monthly => $composableBuilder(
+    column: $table.monthly,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get firstDue => $composableBuilder(
+    column: $table.firstDue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get estimate => $composableBuilder(
+    column: $table.estimate,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RecurringBillsTableOrderingComposer
+    extends Composer<_$AppDatabase, $RecurringBillsTable> {
+  $$RecurringBillsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get walletId => $composableBuilder(
+    column: $table.walletId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get monthly => $composableBuilder(
+    column: $table.monthly,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get firstDue => $composableBuilder(
+    column: $table.firstDue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get estimate => $composableBuilder(
+    column: $table.estimate,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RecurringBillsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RecurringBillsTable> {
+  $$RecurringBillsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get walletId =>
+      $composableBuilder(column: $table.walletId, builder: (column) => column);
+
+  GeneratedColumn<bool> get monthly =>
+      $composableBuilder(column: $table.monthly, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get firstDue =>
+      $composableBuilder(column: $table.firstDue, builder: (column) => column);
+
+  GeneratedColumn<int> get estimate =>
+      $composableBuilder(column: $table.estimate, builder: (column) => column);
+}
+
+class $$RecurringBillsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RecurringBillsTable,
+          RecurringBill,
+          $$RecurringBillsTableFilterComposer,
+          $$RecurringBillsTableOrderingComposer,
+          $$RecurringBillsTableAnnotationComposer,
+          $$RecurringBillsTableCreateCompanionBuilder,
+          $$RecurringBillsTableUpdateCompanionBuilder,
+          (
+            RecurringBill,
+            BaseReferences<_$AppDatabase, $RecurringBillsTable, RecurringBill>,
+          ),
+          RecurringBill,
+          PrefetchHooks Function()
+        > {
+  $$RecurringBillsTableTableManager(
+    _$AppDatabase db,
+    $RecurringBillsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RecurringBillsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RecurringBillsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RecurringBillsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> walletId = const Value.absent(),
+                Value<bool> monthly = const Value.absent(),
+                Value<DateTime> firstDue = const Value.absent(),
+                Value<int> estimate = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RecurringBillsCompanion(
+                id: id,
+                name: name,
+                walletId: walletId,
+                monthly: monthly,
+                firstDue: firstDue,
+                estimate: estimate,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                Value<String?> walletId = const Value.absent(),
+                required bool monthly,
+                required DateTime firstDue,
+                required int estimate,
+                Value<int> rowid = const Value.absent(),
+              }) => RecurringBillsCompanion.insert(
+                id: id,
+                name: name,
+                walletId: walletId,
+                monthly: monthly,
+                firstDue: firstDue,
+                estimate: estimate,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RecurringBillsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RecurringBillsTable,
+      RecurringBill,
+      $$RecurringBillsTableFilterComposer,
+      $$RecurringBillsTableOrderingComposer,
+      $$RecurringBillsTableAnnotationComposer,
+      $$RecurringBillsTableCreateCompanionBuilder,
+      $$RecurringBillsTableUpdateCompanionBuilder,
+      (
+        RecurringBill,
+        BaseReferences<_$AppDatabase, $RecurringBillsTable, RecurringBill>,
+      ),
+      RecurringBill,
+      PrefetchHooks Function()
+    >;
+typedef $$RecurringBillPaymentsTableCreateCompanionBuilder =
+    RecurringBillPaymentsCompanion Function({
+      required String billId,
+      required DateTime due,
+      required String transactionId,
+      Value<int> rowid,
+    });
+typedef $$RecurringBillPaymentsTableUpdateCompanionBuilder =
+    RecurringBillPaymentsCompanion Function({
+      Value<String> billId,
+      Value<DateTime> due,
+      Value<String> transactionId,
+      Value<int> rowid,
+    });
+
+class $$RecurringBillPaymentsTableFilterComposer
+    extends Composer<_$AppDatabase, $RecurringBillPaymentsTable> {
+  $$RecurringBillPaymentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get billId => $composableBuilder(
+    column: $table.billId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get due => $composableBuilder(
+    column: $table.due,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get transactionId => $composableBuilder(
+    column: $table.transactionId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RecurringBillPaymentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $RecurringBillPaymentsTable> {
+  $$RecurringBillPaymentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get billId => $composableBuilder(
+    column: $table.billId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get due => $composableBuilder(
+    column: $table.due,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get transactionId => $composableBuilder(
+    column: $table.transactionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RecurringBillPaymentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RecurringBillPaymentsTable> {
+  $$RecurringBillPaymentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get billId =>
+      $composableBuilder(column: $table.billId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get due =>
+      $composableBuilder(column: $table.due, builder: (column) => column);
+
+  GeneratedColumn<String> get transactionId => $composableBuilder(
+    column: $table.transactionId,
+    builder: (column) => column,
+  );
+}
+
+class $$RecurringBillPaymentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RecurringBillPaymentsTable,
+          RecurringBillPayment,
+          $$RecurringBillPaymentsTableFilterComposer,
+          $$RecurringBillPaymentsTableOrderingComposer,
+          $$RecurringBillPaymentsTableAnnotationComposer,
+          $$RecurringBillPaymentsTableCreateCompanionBuilder,
+          $$RecurringBillPaymentsTableUpdateCompanionBuilder,
+          (
+            RecurringBillPayment,
+            BaseReferences<
+              _$AppDatabase,
+              $RecurringBillPaymentsTable,
+              RecurringBillPayment
+            >,
+          ),
+          RecurringBillPayment,
+          PrefetchHooks Function()
+        > {
+  $$RecurringBillPaymentsTableTableManager(
+    _$AppDatabase db,
+    $RecurringBillPaymentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RecurringBillPaymentsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$RecurringBillPaymentsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$RecurringBillPaymentsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> billId = const Value.absent(),
+                Value<DateTime> due = const Value.absent(),
+                Value<String> transactionId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RecurringBillPaymentsCompanion(
+                billId: billId,
+                due: due,
+                transactionId: transactionId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String billId,
+                required DateTime due,
+                required String transactionId,
+                Value<int> rowid = const Value.absent(),
+              }) => RecurringBillPaymentsCompanion.insert(
+                billId: billId,
+                due: due,
+                transactionId: transactionId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RecurringBillPaymentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RecurringBillPaymentsTable,
+      RecurringBillPayment,
+      $$RecurringBillPaymentsTableFilterComposer,
+      $$RecurringBillPaymentsTableOrderingComposer,
+      $$RecurringBillPaymentsTableAnnotationComposer,
+      $$RecurringBillPaymentsTableCreateCompanionBuilder,
+      $$RecurringBillPaymentsTableUpdateCompanionBuilder,
+      (
+        RecurringBillPayment,
+        BaseReferences<
+          _$AppDatabase,
+          $RecurringBillPaymentsTable,
+          RecurringBillPayment
+        >,
+      ),
+      RecurringBillPayment,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -5298,4 +6392,8 @@ class $AppDatabaseManager {
         _db,
         _db.ignoredNotificationRulesTable,
       );
+  $$RecurringBillsTableTableManager get recurringBills =>
+      $$RecurringBillsTableTableManager(_db, _db.recurringBills);
+  $$RecurringBillPaymentsTableTableManager get recurringBillPayments =>
+      $$RecurringBillPaymentsTableTableManager(_db, _db.recurringBillPayments);
 }

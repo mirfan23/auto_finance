@@ -47,6 +47,7 @@ class NotificationBus {
             debugPrint('✅ LIVE NOTIFICATION FINALIZED => $result');
             break;
           case TransactionActionResult.waitingPair:
+          case TransactionActionResult.waitingReview:
           case TransactionActionResult.waitingWallet:
           case TransactionActionResult.failed:
             debugPrint('⏳ LIVE NOTIFICATION STILL PENDING => $result');

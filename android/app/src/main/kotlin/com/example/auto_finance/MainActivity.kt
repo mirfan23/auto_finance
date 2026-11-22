@@ -25,14 +25,32 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    override fun onCreate(savedInstanceState: android.os.Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun onResume() {
+        super.onResume()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            !isNotificationListenerEnabled() ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), notificationPermissionRequestCode)
+            return
         }
+
+        // Posting a revocation warning is a separate permission. Ask only
+        // after the user has enabled notification reading.
+        val prefs = getSharedPreferences("notification_access_history", MODE_PRIVATE)
+        val promptedKey = "warning_permission_prompted"
+        if (!prefs.getBoolean(promptedKey, false)) {
+            prefs.edit().putBoolean(promptedKey, true).apply()
+            if (!shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), notificationPermissionRequestCode)
+            }
+        }
+    }
+
+    private fun isNotificationListenerEnabled(): Boolean {
+        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+        return flat?.split(':')
+            ?.any { android.content.ComponentName.unflattenFromString(it)?.packageName == packageName } == true
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -99,14 +117,7 @@ class MainActivity : FlutterActivity() {
                 result ->
             if (call.method == "isNotificationListenerEnabled") {
 
-                val packageName = applicationContext.packageName
-
-                val flat =
-                        Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
-
-                val enabled = flat?.contains(packageName) == true
-
-                result.success(enabled)
+                result.success(isNotificationListenerEnabled())
             } else {
                 result.notImplemented()
             }
@@ -259,13 +270,27 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "notification_db")
                 .setMethodCallHandler { call, result ->
                     when (call.method) {
-                        "getAllNotifications" -> {
+                        "getAllNotifications", "getNotificationsByIds", "getRelevantNotifications" -> {
                             Thread {
                                 try {
                                     val limit = (call.argument<Number>("limit")?.toInt() ?: 100).coerceIn(1, 200)
                                     val offset = (call.argument<Number>("offset")?.toInt() ?: 0).coerceAtLeast(0)
                                     val db = DbProvider.get(applicationContext)
-                                    val output = db.notificationDao().getAll(limit, offset).map {
+                                    val dao = db.notificationDao()
+                                    val rows = when (call.method) {
+                                        "getNotificationsByIds" -> {
+                                            val ids = call.argument<List<Number>>("ids").orEmpty().map { it.toLong() }
+                                            dao.getByIds(ids)
+                                        }
+                                        "getRelevantNotifications" -> dao.getRelevantNotifications(
+                                            call.argument<List<String>>("aiPackages").orEmpty(),
+                                            call.argument<Boolean>("pendingOnly") ?: false,
+                                            limit,
+                                            offset,
+                                        )
+                                        else -> dao.getAll(limit, offset)
+                                    }
+                                    val output = rows.map {
                                         hashMapOf(
                                             "id" to it.id,
                                             "packageName" to it.packageName,

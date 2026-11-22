@@ -1,3 +1,5 @@
+import 'package:auto_finance/core/services/notification_db_service.dart';
+import 'package:flutter/services.dart';
 import 'dart:convert';
 
 import 'package:auto_finance/app/theme.dart';
@@ -11,7 +13,7 @@ import 'package:auto_finance/features/transaction/domain/entities/transaction_ty
 import 'package:auto_finance/features/notification/application/providers/notification_history_provider.dart';
 import 'package:auto_finance/features/notification/application/providers/notification_attention_provider.dart';
 import 'package:auto_finance/features/notification/application/providers/notification_sync_provider.dart';
-import 'package:auto_finance/features/notification/application/providers/notification_stream_provider.dart';
+import 'package:auto_finance/features/notification/application/providers/notification_stream_provider.dart' hide transactionDaoProvider;
 import 'package:auto_finance/features/transaction/application/providers/transaction_provider.dart';
 import 'package:auto_finance/features/local_ai/data/services/local_ai_service.dart';
 import 'package:crypto/crypto.dart';
@@ -21,14 +23,7 @@ import 'package:fx_helper/formatter_helper.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-enum _HistoryFilter {
-  all,
-  recorded,
-  noTransaction,
-  actionable,
-  processing,
-  needsConfirmation,
-}
+enum _HistoryFilter { all, recorded, noTransaction, actionable, processing, needsConfirmation }
 
 class NotificationHistoryPage extends ConsumerStatefulWidget {
   const NotificationHistoryPage({super.key, this.attentionOnly = false});
@@ -36,12 +31,10 @@ class NotificationHistoryPage extends ConsumerStatefulWidget {
   final bool attentionOnly;
 
   @override
-  ConsumerState<NotificationHistoryPage> createState() =>
-      _NotificationHistoryPageState();
+  ConsumerState<NotificationHistoryPage> createState() => _NotificationHistoryPageState();
 }
 
-class _NotificationHistoryPageState
-    extends ConsumerState<NotificationHistoryPage> {
+class _NotificationHistoryPageState extends ConsumerState<NotificationHistoryPage> {
   _HistoryFilter _filter = _HistoryFilter.all;
   DateFilterSelection _dateFilter = const DateFilterSelection.all();
   bool _processingQueue = false;
@@ -52,8 +45,8 @@ class _NotificationHistoryPageState
     super.initState();
     if (widget.attentionOnly) {
       _filter = _HistoryFilter.actionable;
-      _loadAiSourcePackages();
     }
+    _loadAiSourcePackages();
   }
 
   Future<void> _loadAiSourcePackages() async {
@@ -68,70 +61,49 @@ class _NotificationHistoryPageState
       ref.invalidate(notificationHistoryProvider);
     });
 
+    ref.watch(ignoredNotificationTextsProvider);
     final notifications = ref.watch(notificationHistoryProvider);
     final transactions = ref.watch(transactionStreamProvider);
     final appLogs = ref.watch(notificationLogStreamProvider);
-    final attentionCounts = widget.attentionOnly
-        ? ref.watch(notificationAttentionCountsProvider).valueOrNull
+    final attention = ref.watch(notificationAttentionCountsProvider);
+    final pending = widget.attentionOnly
+        ? ref.watch(pendingNotificationCountsProvider)
         : null;
+    final attentionCounts = attention.hasError || attention.isLoading ? null : attention.valueOrNull;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          widget.attentionOnly
-              ? 'Notifikasi perlu ditinjau'
-              : 'Riwayat notifikasi',
-        ),
+        title: Text(widget.attentionOnly ? 'Notifikasi perlu ditinjau' : 'Riwayat notifikasi'),
         actions: [
           IconButton(
             tooltip: 'Proses antrean tertunda',
             onPressed: _processingQueue ? null : _processPendingQueue,
             icon: _processingQueue
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.play_arrow_rounded),
           ),
           IconButton(
             tooltip: 'Muat ulang',
-            onPressed: () =>
-                ref.read(notificationHistoryProvider.notifier).refresh(),
+            onPressed: () {
+              _loadAiSourcePackages();
+              ref.invalidate(notificationSummaryProvider);
+              ref.read(notificationHistoryProvider.notifier).refresh();
+            },
             icon: const Icon(Icons.refresh_rounded),
           ),
         ],
       ),
       body: notifications.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.forest),
-        ),
-        error: (error, _) => _HistoryError(
-          error: error,
-          onRetry: () => ref.invalidate(notificationHistoryProvider),
-        ),
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.forest)),
+        error: (error, _) => _HistoryError(error: error, onRetry: () => ref.invalidate(notificationHistoryProvider)),
         data: (historyState) => transactions.when(
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.forest),
-          ),
-          error: (error, _) => _HistoryError(
-            error: error,
-            onRetry: () => ref.invalidate(notificationHistoryProvider),
-          ),
+          loading: () => const Center(child: CircularProgressIndicator(color: AppColors.forest)),
+          error: (error, _) => _HistoryError(error: error, onRetry: () => ref.invalidate(notificationHistoryProvider)),
           data: (savedTransactions) => appLogs.when(
-            loading: () => const Center(
-              child: CircularProgressIndicator(color: AppColors.forest),
-            ),
-            error: (error, _) => _HistoryError(
-              error: error,
-              onRetry: () => ref.invalidate(notificationHistoryProvider),
-            ),
-            data: (logs) => _buildHistory(
-              historyState,
-              savedTransactions,
-              logs,
-              attentionCounts,
-            ),
+            loading: () => const Center(child: CircularProgressIndicator(color: AppColors.forest)),
+            error: (error, _) =>
+                _HistoryError(error: error, onRetry: () => ref.invalidate(notificationHistoryProvider)),
+            data: (logs) => _buildHistory(historyState, savedTransactions, logs, attentionCounts, pending),
           ),
         ),
       ),
@@ -143,114 +115,104 @@ class _NotificationHistoryPageState
     List<Transaction> transactions,
     List<NotificationLogsTableData> logs,
     NotificationAttentionCounts? attentionCounts,
+    AsyncValue<NotificationAttentionCounts>? pending,
   ) {
     final items = historyState.notifications;
     final logFingerprints = logs.map((log) => log.fingerprint).toSet();
-    final relevantItems = items
-        .where((notification) => _isRelevantNotification(notification))
-        .toList();
-    final entries = relevantItems.map((notification) {
+    final relevantItems = items.where((notification) => _isRelevantNotification(notification)).toList();
+    final ignoredTexts = ref.read(ignoredNotificationTextsProvider).valueOrNull ?? const <String>{};
+    final dao = ref.read(transactionDaoProvider);
+    _HistoryEntry toEntry(ReceivedNotification notification) {
       return _HistoryEntry(
         notification: notification,
-        transaction: _findTransaction(notification, transactions),
+        transaction: findNotificationTransaction(notification, transactions),
+        ignored: dao.matchesIgnoredNotification(notificationReviewText(notification), ignoredTexts),
         handedToFlutter: logFingerprints.contains(_fingerprint(notification)),
       );
-    }).toList();
+    }
+    final entries = relevantItems.map(toEntry).toList();
 
-    final dateFilteredEntries = entries
-        .where((entry) => _dateFilter.contains(entry.notification.time))
-        .toList();
-    final recordedCount = dateFilteredEntries
-        .where((entry) => entry.transaction != null)
-        .length;
-    final processingEntries = dateFilteredEntries
-        .where(
-          (entry) => entry.transaction == null && !entry.notification.processed,
-        )
-        .toList();
+    final dateFilteredEntries = entries.where((entry) => _dateFilter.contains(entry.notification.time)).toList();
+    final recordedCount = dateFilteredEntries.where((entry) => entry.transaction != null).length;
+    final processingEntries = pending == null
+        ? dateFilteredEntries.where((entry) =>
+            entry.transaction == null && !entry.ignored && !entry.notification.processed).toList()
+        : (pending.valueOrNull?.pendingNotifications ?? const <ReceivedNotification>[])
+            .where((notification) => _dateFilter.contains(notification.time))
+            .map(toEntry).toList();
+    final processingOnly = _filter == _HistoryFilter.processing;
+    final canLoadMore = !processingOnly &&
+        (historyState.hasMore || historyState.loadMoreError != null);
     final confirmationEntries = dateFilteredEntries
-        .where(
-          (entry) => entry.transaction == null && entry.notification.processed,
-        )
+        .where((entry) => entry.transaction == null && !entry.ignored && entry.notification.processed)
         .toList();
-    final useGlobalCounts =
-        widget.attentionOnly &&
-        _dateFilter.kind == DateFilterKind.all &&
-        attentionCounts != null;
-    final processingCount = useGlobalCounts
-        ? attentionCounts.processing
-        : processingEntries.length;
-    final confirmationCount = useGlobalCounts
-        ? attentionCounts.needsConfirmation
-        : confirmationEntries.length;
+    final useGlobalCounts = widget.attentionOnly && _dateFilter.kind == DateFilterKind.all && attentionCounts != null;
+    final processingCount = processingEntries.length;
+    final confirmationCount = useGlobalCounts ? attentionCounts.needsConfirmation : confirmationEntries.length;
     final actionableCount = processingCount + confirmationCount;
     final visibleEntries = switch (_filter) {
       _HistoryFilter.all => dateFilteredEntries,
-      _HistoryFilter.recorded =>
-        dateFilteredEntries
-            .where((entry) => entry.transaction != null)
-            .toList(),
-      _HistoryFilter.noTransaction =>
-        dateFilteredEntries
-            .where((entry) => entry.transaction == null)
-            .toList(),
-      _HistoryFilter.actionable =>
-        dateFilteredEntries
-            .where((entry) => entry.transaction == null)
-            .toList(),
+      _HistoryFilter.recorded => dateFilteredEntries.where((entry) => entry.transaction != null).toList(),
+      _HistoryFilter.noTransaction => dateFilteredEntries.where((entry) => entry.transaction == null).toList(),
+      _HistoryFilter.actionable => [...processingEntries, ...confirmationEntries],
       _HistoryFilter.processing => processingEntries,
       _HistoryFilter.needsConfirmation => confirmationEntries,
     };
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                widget.attentionOnly
-                    ? 'Periksa notifikasi yang belum masuk transaksi'
-                    : 'Notifikasi bank & e-wallet',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 5),
-              Text(
-                widget.attentionOnly
-                    ? 'Tinjau antrean yang tertunda atau pesan yang belum tercatat sebagai transaksi.'
-                    : 'Hanya menampilkan Jago, BCA, Gojek/GoPay, dan Shopee/ShopeePay.',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 14),
+              if (!widget.attentionOnly) ...[
+                if (attentionCounts != null) ...[
+                  Text(
+                    attentionCounts.lastReceived == null
+                        ? 'Belum ada notifikasi dari sumber transaksi'
+                        : 'Terakhir diterima ${DateFormat('dd MMM, HH:mm', 'id').format(attentionCounts.lastReceived!)}',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  Text(
+                    '${attentionCounts.linked} terkait transaksi · '
+                    '${attentionCounts.processing} dalam antrean',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+                TextButton.icon(
+                  onPressed: () => context.push('/notifications/action-required'),
+                  icon: const Icon(Icons.fact_check_outlined, size: 18),
+                  label: Text(
+                    attentionCounts == null ? 'Tinjau notifikasi' : 'Tinjau notifikasi (${attentionCounts.total})',
+                  ),
+                ),
+              ],
               DateFilterBar(
                 selection: _dateFilter,
                 horizontalPadding: 0,
-                onChanged: (selection) =>
-                    setState(() => _dateFilter = selection),
+                bottomPadding: 2,
+                onChanged: (selection) => setState(() => _dateFilter = selection),
               ),
               Wrap(
                 spacing: 8,
                 children: [
                   if (widget.attentionOnly) ...[
                     _FilterChip(
-                      label: 'Semua perlu ditinjau ($actionableCount)',
+                      label: 'Untuk ditinjau ($actionableCount)',
                       selected: _filter == _HistoryFilter.actionable,
-                      onTap: () =>
-                          setState(() => _filter = _HistoryFilter.actionable),
+                      onTap: () => setState(() => _filter = _HistoryFilter.actionable),
                     ),
                     _FilterChip(
                       label: 'Menunggu pemrosesan ($processingCount)',
                       selected: _filter == _HistoryFilter.processing,
-                      onTap: () =>
-                          setState(() => _filter = _HistoryFilter.processing),
+                      onTap: () => setState(() => _filter = _HistoryFilter.processing),
                     ),
                     _FilterChip(
-                      label: 'Perlu konfirmasi ($confirmationCount)',
+                      label: 'Selesai tanpa kaitan ($confirmationCount)',
                       selected: _filter == _HistoryFilter.needsConfirmation,
-                      onTap: () => setState(
-                        () => _filter = _HistoryFilter.needsConfirmation,
-                      ),
+                      onTap: () => setState(() => _filter = _HistoryFilter.needsConfirmation),
                     ),
                   ] else ...[
                     _FilterChip(
@@ -259,48 +221,53 @@ class _NotificationHistoryPageState
                       onTap: () => setState(() => _filter = _HistoryFilter.all),
                     ),
                     _FilterChip(
-                      label: 'Tercatat ($recordedCount)',
+                      label: 'Terkait transaksi ($recordedCount)',
                       selected: _filter == _HistoryFilter.recorded,
-                      onTap: () =>
-                          setState(() => _filter = _HistoryFilter.recorded),
+                      onTap: () => setState(() => _filter = _HistoryFilter.recorded),
                     ),
                     _FilterChip(
-                      label:
-                          'Belum ada transaksi (${dateFilteredEntries.length - recordedCount})',
+                      label: 'Tanpa kaitan (${dateFilteredEntries.length - recordedCount})',
                       selected: _filter == _HistoryFilter.noTransaction,
-                      onTap: () => setState(
-                        () => _filter = _HistoryFilter.noTransaction,
-                      ),
+                      onTap: () => setState(() => _filter = _HistoryFilter.noTransaction),
                     ),
                   ],
                 ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Memuat riwayat bertahap • ${items.length} notifikasi dimuat',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+              Text('${items.length} notifikasi dimuat', style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
         ),
         Expanded(
           child: RefreshIndicator(
-            onRefresh: () =>
-                ref.read(notificationHistoryProvider.notifier).refresh(),
+            onRefresh: () {
+              ref.invalidate(notificationSummaryProvider);
+              return ref.read(notificationHistoryProvider.notifier).refresh();
+            },
             child: ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 24),
               itemCount:
                   (visibleEntries.isEmpty ? 1 : visibleEntries.length) +
-                  (historyState.hasMore || historyState.loadMoreError != null
-                      ? 1
-                      : 0),
+                  (canLoadMore ? 1 : 0),
               itemBuilder: (context, index) {
                 if (visibleEntries.isEmpty && index == 0) {
-                  final message = entries.isEmpty
+                  if (processingOnly && pending?.isLoading == true) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (processingOnly && pending?.hasError == true) {
+                    return TextButton(
+                      onPressed: () => ref.invalidate(pendingNotificationCountsProvider),
+                      child: const Text('Antrean belum bisa dimuat. Coba lagi'),
+                    );
+                  }
+                  final message = processingOnly && _dateFilter.kind == DateFilterKind.all
+                      ? 'Tidak ada notifikasi yang menunggu pemrosesan.'
+                      : canLoadMore
+                      ? 'Belum ada yang cocok di halaman yang dimuat.'
+                      : entries.isEmpty
                       ? widget.attentionOnly
                             ? 'Belum ada notifikasi yang perlu ditinjau.'
-                            : 'Belum ada notifikasi dari Jago, BCA, Gojek/GoPay, atau Shopee/ShopeePay.'
+                            : 'Belum ada notifikasi dari sumber transaksi.'
                       : dateFilteredEntries.isEmpty
                       ? 'Tidak ada notifikasi pada rentang tanggal ini.'
                       : 'Tidak ada notifikasi pada pilihan ini.';
@@ -308,11 +275,7 @@ class _NotificationHistoryPageState
                     padding: const EdgeInsets.symmetric(vertical: 36),
                     child: Column(
                       children: [
-                        const Icon(
-                          Icons.notifications_none_rounded,
-                          size: 44,
-                          color: AppColors.muted,
-                        ),
+                        const Icon(Icons.notifications_none_rounded, size: 44, color: AppColors.muted),
                         const SizedBox(height: 12),
                         Text(message, textAlign: TextAlign.center),
                       ],
@@ -321,7 +284,13 @@ class _NotificationHistoryPageState
                 }
 
                 if (index < visibleEntries.length) {
-                  return _NotificationCard(entry: visibleEntries[index]);
+                  final entry = visibleEntries[index];
+                  return _NotificationCard(
+                    key: ValueKey(entry.notification.id),
+                    entry: entry,
+                    onDraft: widget.attentionOnly ? () => _openDraft(entry.notification) : null,
+                    onDismiss: widget.attentionOnly ? () => _dismiss(entry.notification) : null,
+                  );
                 }
 
                 if (historyState.isLoadingMore) {
@@ -332,16 +301,13 @@ class _NotificationHistoryPageState
                 }
                 if (historyState.loadMoreError != null) {
                   return TextButton.icon(
-                    onPressed: () => ref
-                        .read(notificationHistoryProvider.notifier)
-                        .retryLoadMore(),
+                    onPressed: () => ref.read(notificationHistoryProvider.notifier).retryLoadMore(),
                     icon: const Icon(Icons.refresh_rounded),
                     label: const Text('Gagal memuat. Coba lagi'),
                   );
                 }
                 return TextButton.icon(
-                  onPressed: () =>
-                      ref.read(notificationHistoryProvider.notifier).loadMore(),
+                  onPressed: () => ref.read(notificationHistoryProvider.notifier).loadMore(),
                   icon: const Icon(Icons.expand_more_rounded),
                   label: const Text('Muat notifikasi lebih lama'),
                 );
@@ -353,12 +319,52 @@ class _NotificationHistoryPageState
     );
   }
 
+  Future<void> _openDraft(ReceivedNotification notification) async {
+    final saved = await context.push<bool>('/transaction/manual', extra: notification);
+    if (mounted && saved == true) ref.invalidate(notificationHistoryProvider);
+  }
+
+  Future<void> _dismiss(ReceivedNotification notification) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Tandai bukan transaksi?'),
+        content: const Text('Pesan yang sama akan dilewati saat diproses lagi.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Tandai')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final dao = ref.read(transactionDaoProvider);
+      await ref.read(transactionActionProvider).withNotificationLock(notification.id, () async {
+        await dao.dismissNotification(
+          'notification_${notification.id}', notificationReviewText(notification),
+        );
+        try {
+          await NotificationDbService.markProcessed(notification.id);
+        } on PlatformException {
+          // The persisted ignore rule also handles retries from Android.
+        }
+      });
+      if (!mounted) return;
+      ref.invalidate(notificationHistoryProvider);
+      ref.invalidate(notificationSummaryProvider);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Notifikasi belum bisa ditandai: $error')),
+        );
+      }
+    }
+  }
+
   bool _isRelevantNotification(ReceivedNotification notification) {
     final packageName = notification.packageName.toLowerCase();
     const packageHints = ['jago', 'bca', 'gojek', 'gopay', 'shopee'];
-    return packageHints.any(packageName.contains) ||
-        (widget.attentionOnly &&
-            _aiSourcePackages.contains(notification.packageName));
+    return packageHints.any(packageName.contains) || _aiSourcePackages.contains(notification.packageName);
   }
 
   Future<void> _processPendingQueue() async {
@@ -366,7 +372,7 @@ class _NotificationHistoryPageState
     try {
       final summary = await ref.read(notificationSyncProvider).sync();
       await ref.read(notificationHistoryProvider.notifier).refresh();
-      ref.invalidate(notificationAttentionCountsProvider);
+      ref.invalidate(notificationSummaryProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -379,9 +385,7 @@ class _NotificationHistoryPageState
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Antrean belum bisa diproses: $error')),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Antrean belum bisa diproses: $error')));
     } finally {
       if (mounted) setState(() => _processingQueue = false);
     }
@@ -397,52 +401,19 @@ class _NotificationHistoryPageState
         ),
       )
       .toString();
-
-  Transaction? _findTransaction(
-    ReceivedNotification notification,
-    List<Transaction> transactions,
-  ) {
-    Transaction? closest;
-    var closestDifference = const Duration(days: 36500);
-
-    for (final transaction in transactions) {
-      final exactText = transaction.rawText == notification.text;
-      final transferText =
-          transaction.rawText.contains(notification.text) &&
-          notification.text.isNotEmpty;
-      if (!exactText && !transferText) continue;
-
-      final difference = transaction.time.difference(notification.time).abs();
-      final maxDifference = exactText
-          ? const Duration(seconds: 6)
-          : const Duration(minutes: 2);
-      if (difference <= maxDifference && difference < closestDifference) {
-        closest = transaction;
-        closestDifference = difference;
-      }
-    }
-    return closest;
-  }
 }
 
 class _HistoryEntry {
-  const _HistoryEntry({
-    required this.notification,
-    required this.transaction,
-    required this.handedToFlutter,
-  });
+  const _HistoryEntry({required this.notification, required this.transaction, required this.handedToFlutter, required this.ignored});
 
   final ReceivedNotification notification;
   final Transaction? transaction;
   final bool handedToFlutter;
+  final bool ignored;
 }
 
 class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+  const _FilterChip({required this.label, required this.selected, required this.onTap});
 
   final String label;
   final bool selected;
@@ -461,11 +432,15 @@ class _FilterChip extends StatelessWidget {
     ),
     side: BorderSide(color: selected ? AppColors.mint : AppColors.line),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    showCheckmark: false,
   );
 }
 
 class _NotificationCard extends StatelessWidget {
-  const _NotificationCard({required this.entry});
+  const _NotificationCard({super.key, required this.entry, this.onDraft, this.onDismiss});
+
+  final VoidCallback? onDraft;
+  final VoidCallback? onDismiss;
 
   final _HistoryEntry entry;
 
@@ -474,9 +449,7 @@ class _NotificationCard extends StatelessWidget {
     final notification = entry.notification;
     final transaction = entry.transaction;
     final status = _status(entry);
-    final title = notification.title.trim().isEmpty
-        ? _appLabel(notification.packageName)
-        : notification.title;
+    final title = notification.title.trim().isEmpty ? _appLabel(notification.packageName) : notification.title;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -507,50 +480,44 @@ class _NotificationCard extends StatelessWidget {
         children: [
           Align(
             alignment: Alignment.centerLeft,
-            child: Text(
-              _appLabel(notification.packageName),
-              style: Theme.of(context).textTheme.labelMedium,
-            ),
+            child: Text(_appLabel(notification.packageName), style: Theme.of(context).textTheme.labelMedium),
           ),
           const SizedBox(height: 10),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(13),
-            decoration: BoxDecoration(
-              color: AppColors.canvas,
-              borderRadius: BorderRadius.circular(14),
-            ),
+            decoration: BoxDecoration(color: AppColors.canvas, borderRadius: BorderRadius.circular(14)),
             child: SelectableText(
-              notification.text.isEmpty
-                  ? '(Tidak ada isi pesan)'
-                  : notification.text,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyLarge?.copyWith(height: 1.45),
+              notification.text.isEmpty ? '(Tidak ada isi pesan)' : notification.text,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.45),
             ),
           ),
           const SizedBox(height: 12),
           if (transaction != null)
             _LinkedTransaction(transaction: transaction)
+          else if (entry.ignored)
+            const _ExplanationNote(text: 'Ditandai bukan transaksi.')
           else if (notification.processed && entry.handedToFlutter)
             const _ExplanationNote(
               text:
-                  'Notifikasi sudah diterima dan diperiksa aplikasi, tetapi tidak ada transaksi yang cocok. Pesan lengkap di atas bisa membantu mencari penyebabnya.',
+                  'Notifikasi diterima aplikasi dan ditandai selesai. Riwayat tidak menemukan transaksi yang terkait.',
             )
           else if (!notification.processed)
-            const _ExplanationNote(
-              text: 'Notifikasi masih menunggu pemrosesan oleh AutoFinance.',
-            )
+            const _ExplanationNote(text: 'Notifikasi masih menunggu pemrosesan oleh AutoFinance.')
           else
             const _ExplanationNote(
-              text:
-                  'Android menandai notifikasi ini selesai, tetapi tidak ada catatan pemrosesan di AutoFinance. Notifikasi dari aplikasi yang tidak didukung juga akan berstatus seperti ini.',
+              text: 'Antrean Android menandai notifikasi ini selesai. Catatan penerimaan di aplikasi tidak tersedia.',
             ),
           const SizedBox(height: 8),
-          Text(
-            'ID notifikasi: ${notification.id}',
-            style: Theme.of(context).textTheme.labelMedium,
-          ),
+          if (transaction == null && !entry.ignored && onDraft != null)
+            Wrap(
+              spacing: 8,
+              children: [
+                OutlinedButton(onPressed: onDraft, child: const Text('Buat draf transaksi')),
+                TextButton(onPressed: onDismiss, child: const Text('Tandai bukan transaksi')),
+              ],
+            ),
+          Text('ID notifikasi: ${notification.id}', style: Theme.of(context).textTheme.labelMedium),
         ],
       ),
     );
@@ -565,10 +532,16 @@ class _NotificationCard extends StatelessWidget {
         TransactionType.transfer => 'Transfer',
       };
       return _NotificationStatus(
-        label:
-            'Tercatat sebagai $kind • ${CategoryHelper.title(transaction.category)}',
+        label: 'Terkait $kind • ${CategoryHelper.title(transaction.category)}',
         color: AppColors.income,
         icon: Icons.check_circle_rounded,
+      );
+    }
+    if (entry.ignored) {
+      return const _NotificationStatus(
+        label: 'Ditandai bukan transaksi',
+        color: AppColors.muted,
+        icon: Icons.block_outlined,
       );
     }
     if (!entry.notification.processed) {
@@ -580,20 +553,19 @@ class _NotificationCard extends StatelessWidget {
     }
     if (entry.handedToFlutter) {
       return const _NotificationStatus(
-        label: 'Diperiksa, belum ada transaksi',
+        label: 'Selesai · tanpa kaitan transaksi',
         color: AppColors.expense,
         icon: Icons.warning_amber_rounded,
       );
     }
     return const _NotificationStatus(
-      label: 'Selesai di Android, belum tercatat di aplikasi',
+      label: 'Selesai di antrean Android',
       color: AppColors.muted,
       icon: Icons.info_outline_rounded,
     );
   }
 
-  String _dateLabel(DateTime time) =>
-      DateFormat('dd MMM yyyy, HH:mm', 'id').format(time);
+  String _dateLabel(DateTime time) => DateFormat('dd MMM yyyy, HH:mm', 'id').format(time);
 
   String _appLabel(String packageName) {
     final parts = packageName.split('.').where((part) => part.isNotEmpty);
@@ -602,11 +574,7 @@ class _NotificationCard extends StatelessWidget {
 }
 
 class _NotificationStatus {
-  const _NotificationStatus({
-    required this.label,
-    required this.color,
-    required this.icon,
-  });
+  const _NotificationStatus({required this.label, required this.color, required this.icon});
 
   final String label;
   final Color color;
@@ -629,11 +597,7 @@ class _StatusLabel extends StatelessWidget {
           label,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: color,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
+          style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
         ),
       ),
     ],
@@ -655,20 +619,14 @@ class _LinkedTransaction extends StatelessWidget {
     };
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 11, 8, 11),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(14),
-      ),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(14)),
       child: Row(
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Transaksi yang cocok',
-                  style: TextStyle(fontSize: 11, color: AppColors.muted),
-                ),
+                const Text('Transaksi yang cocok', style: TextStyle(fontSize: 11, color: AppColors.muted)),
                 const SizedBox(height: 3),
                 Text(
                   '$sign${FormatterHelper.formatRupiah(transaction.amount)} • ${CategoryHelper.title(transaction.category)}',
@@ -677,10 +635,7 @@ class _LinkedTransaction extends StatelessWidget {
               ],
             ),
           ),
-          TextButton(
-            onPressed: () => context.push('/transaction/${transaction.id}'),
-            child: const Text('Lihat'),
-          ),
+          TextButton(onPressed: () => context.push('/transaction/${transaction.id}'), child: const Text('Lihat')),
         ],
       ),
     );
@@ -696,18 +651,8 @@ class _ExplanationNote extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: AppColors.mint.withValues(alpha: 0.55),
-      borderRadius: BorderRadius.circular(13),
-    ),
-    child: Text(
-      text,
-      style: const TextStyle(
-        color: AppColors.forestDark,
-        fontSize: 12,
-        height: 1.4,
-      ),
-    ),
+    decoration: BoxDecoration(color: AppColors.mint.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(13)),
+    child: Text(text, style: const TextStyle(color: AppColors.forestDark, fontSize: 12, height: 1.4)),
   );
 }
 
@@ -724,25 +669,13 @@ class _HistoryError extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
-            Icons.error_outline_rounded,
-            color: AppColors.expense,
-            size: 34,
-          ),
+          const Icon(Icons.error_outline_rounded, color: AppColors.expense, size: 34),
           const SizedBox(height: 10),
           const Text('Riwayat notifikasi belum bisa dimuat.'),
           const SizedBox(height: 4),
-          Text(
-            '$error',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
+          Text('$error', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(height: 12),
-          TextButton.icon(
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Coba lagi'),
-          ),
+          TextButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh_rounded), label: const Text('Coba lagi')),
         ],
       ),
     ),

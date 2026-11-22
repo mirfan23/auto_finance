@@ -1,3 +1,4 @@
+import 'package:auto_finance/features/transaction/domain/entities/parser_result.dart';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -9,7 +10,24 @@ class TransactionPipelineUseCase {
   final ParserDispatcher _dispatcher = ParserDispatcher();
   final LocalAiTransactionParser _localAiParser = LocalAiTransactionParser();
 
-  Future<Transaction?> call(Map data) async {
+  TransactionPipelineUseCase({
+    Future<bool?> Function(Map, ParserResult)? verifyJago,
+  }) : _verifyJago = verifyJago ?? LocalAiTransactionParser().verifyTransaction;
+
+  final Future<bool?> Function(Map, ParserResult) _verifyJago;
+
+  static final _reward = RegExp(r'\b(?:bonus|cashback|promo)\b');
+  static final _offer = RegExp(
+    r'\b(?:dapetin|dapatkan|dapatin|klaim|raih|nikmati)\s+(?:hadiah\s+)?'
+    r'(?:bonus|cashback|promo)\b',
+  );
+  static final _completed = RegExp(
+    r'\b(?:pembayaran berhasil|berhasil dibayar|telah membayar|membayar rp|'
+    r'transfer berhasil|telah mengirim|menerima rp|telah diterima|'
+    r'(?:bonus|cashback) (?:telah |sudah )?(?:diterima|dikreditkan|masuk))\b',
+  );
+
+  Future<({Transaction? transaction, bool needsReview})> call(Map data) async {
     print("🔵 PIPELINE START");
     print("🔵 DATA => $data");
 
@@ -23,7 +41,27 @@ class TransactionPipelineUseCase {
 
     if (result == null) {
       print("❌ PIPELINE RESULT NULL");
-      return null;
+      return (transaction: null, needsReview: false);
+    }
+
+    if (packageName.toLowerCase().contains('jago')) {
+      final message = '${data['title'] ?? ''} ${data['text'] ?? ''}'
+          .toLowerCase()
+          .replaceAll(RegExp(r'\s+'), ' ');
+      final offer = _offer.hasMatch(message);
+      if (offer ||
+          (_reward.hasMatch(message) && !_completed.hasMatch(message))) {
+        final verified = await _verifyJago(data, result);
+        if (verified == false) {
+          print('JAGO AI REVIEW: NON_TRANSACTION');
+          return (transaction: null, needsReview: false);
+        }
+        if (verified != true || offer) {
+          print('JAGO AI REVIEW: WAITING_REVIEW');
+          return (transaction: null, needsReview: true);
+        }
+        print('JAGO AI REVIEW: CONFIRMED');
+      }
     }
 
     print(
@@ -62,6 +100,6 @@ class TransactionPipelineUseCase {
       "${transaction.amount}",
     );
 
-    return transaction;
+    return (transaction: transaction, needsReview: false);
   }
 }

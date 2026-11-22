@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
+
 import 'package:auto_finance/features/transaction/domain/entities/parser_result.dart';
 import 'package:auto_finance/features/transaction/domain/entities/transaction_categories.dart';
 import 'package:auto_finance/features/transaction/domain/entities/transaction_type.dart';
@@ -77,6 +79,31 @@ class LocalAiTransactionParser {
       rawText: rawText,
       time: DateTime.fromMillisecondsSinceEpoch(timestamp.toInt()),
     );
+  }
+
+  Future<bool?> verifyTransaction(Map data, ParserResult candidate) async {
+    if (!LocalAiService.isSupported) return null;
+    try {
+      final status = await LocalAiService.modelStatus();
+      if (status['downloaded'] != true) return null;
+
+      final response = await LocalAiService.reviewJagoNotification(
+        title: (data['title'] ?? '').toString(),
+        text: (data['text'] ?? '').toString(),
+      );
+      final result = _decodeObject(response);
+      if (result?['decision'] == 'non_transaction') return false;
+      if (result?['decision'] == 'completed' &&
+          result?['amount'] == candidate.amount &&
+          result?['type'] == candidate.type.name) {
+        return true;
+      }
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+    return null;
   }
 
   Map<String, dynamic>? _decodeObject(String output) {

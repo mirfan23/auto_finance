@@ -237,7 +237,7 @@ class WalletPage extends ConsumerWidget {
                             children: [
                               Icon(Icons.tune_rounded),
                               SizedBox(width: 10),
-                              Text('Sesuaikan saldo'),
+                              Text('Rekonsiliasi saldo'),
                             ],
                           ),
                         ),

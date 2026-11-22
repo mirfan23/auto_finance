@@ -1,3 +1,5 @@
+import 'package:auto_finance/features/analytics/presentation/widgets/payday_cycle_tab.dart';
+import 'package:auto_finance/features/analytics/presentation/widgets/recurring_payments_tab.dart';
 import 'dart:math' as math;
 
 import 'package:auto_finance/app/theme.dart';
@@ -15,18 +17,81 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fx_helper/formatter_helper.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AnalyticsPage extends ConsumerStatefulWidget {
-  const AnalyticsPage({super.key});
+  const AnalyticsPage({super.key, this.openPayday = false});
+
+  final bool openPayday;
 
   @override
   ConsumerState<AnalyticsPage> createState() => _AnalyticsPageState();
 }
 
-class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
+class _AnalyticsPageState extends ConsumerState<AnalyticsPage> with SingleTickerProviderStateMixin {
   DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
   bool _expenseByWallet = false;
   bool _incomeByWallet = false;
+
+  static const _tabs = {
+    'cash_flow': 'Arus kas',
+    'expense': 'Pengeluaran',
+    'income': 'Pemasukan',
+    'budget': 'Anggaran',
+    'payday': 'Siklus Gajian',
+    'assets': 'Aset',
+    'recurring': 'Berulang',
+  };
+  static const _lastTabKey = 'analytics_last_tab';
+  late final TabController _tabsController;
+  SharedPreferences? _preferences;
+  int _lastTab = 0;
+  bool _restoringTab = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabsController = TabController(length: _tabs.length, vsync: this)
+      ..addListener(_rememberTab);
+    _restoreTab();
+  }
+
+  Future<void> _restoreTab() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      _preferences = preferences;
+      final tab = widget.openPayday ? 'payday' : preferences.getString(_lastTabKey);
+      final index = _tabs.keys.toList().indexOf(tab ?? '');
+      if (index >= 0) _tabsController.index = index;
+      _lastTab = _tabsController.index;
+    } on Exception catch (error) {
+      debugPrint('Pilihan tab Analitik belum bisa dimuat: $error');
+    } finally {
+      if (mounted) setState(() => _restoringTab = false);
+    }
+  }
+
+  void _rememberTab() {
+    final index = _tabsController.index;
+    if (_restoringTab || _tabsController.indexIsChanging || index == _lastTab) return;
+    _lastTab = index;
+    _saveTab(_tabs.keys.elementAt(index));
+  }
+
+  Future<void> _saveTab(String tab) async {
+    try {
+      await _preferences?.setString(_lastTabKey, tab);
+    } on Exception catch (error) {
+      debugPrint('Pilihan tab Analitik belum bisa disimpan: $error');
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabsController.dispose();
+    super.dispose();
+  }
 
   static const _monthNames = [
     'Januari',
@@ -43,39 +108,28 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
     'Desember',
   ];
 
-  String _monthLabel(DateTime month) =>
-      '${_monthNames[month.month - 1]} ${month.year}';
+  String _monthLabel(DateTime month) => '${_monthNames[month.month - 1]} ${month.year}';
 
-  bool _isSameMonth(DateTime date, DateTime month) =>
-      date.year == month.year && date.month == month.month;
+  bool _isSameMonth(DateTime date, DateTime month) => date.year == month.year && date.month == month.month;
 
-  DateTime _shiftMonth(DateTime date, int amount) =>
-      DateTime(date.year, date.month + amount);
+  DateTime _shiftMonth(DateTime date, int amount) => DateTime(date.year, date.month + amount);
 
   @override
   Widget build(BuildContext context) {
     final transactionsAsync = ref.watch(transactionStreamProvider);
 
-    return DefaultTabController(
-      length: 5,
-      child: Scaffold(
+    return Scaffold(
         appBar: AppBar(title: const Text('Statistik')),
-        body: transactionsAsync.when(
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.forest),
-          ),
+        body: _restoringTab ? const Center(child: CircularProgressIndicator()) : transactionsAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator(color: AppColors.forest)),
           error: (error, _) => Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text(
-                'Statistik belum bisa dimuat.\n$error',
-                textAlign: TextAlign.center,
-              ),
+              child: Text('Statistik belum bisa dimuat.\n$error', textAlign: TextAlign.center),
             ),
           ),
           data: (transactions) => _buildContent(transactions),
         ),
-      ),
     );
   }
 
@@ -85,14 +139,10 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
         .where((transaction) => _isSameMonth(transaction.time, _selectedMonth))
         .toList();
     final incomeTransactions =
-        monthTransactions
-            .where((transaction) => transaction.type == TransactionType.income)
-            .toList()
+        monthTransactions.where((transaction) => transaction.type == TransactionType.income).toList()
           ..sort((a, b) => b.time.compareTo(a.time));
     final expenseTransactions =
-        monthTransactions
-            .where((transaction) => transaction.type == TransactionType.expense)
-            .toList()
+        monthTransactions.where((transaction) => transaction.type == TransactionType.expense).toList()
           ..sort((a, b) => b.time.compareTo(a.time));
     final income = _sum(monthTransactions, TransactionType.income);
     final expense = _sum(monthTransactions, TransactionType.expense);
@@ -101,9 +151,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
     final today = DateTime.now();
     final trendMonths = List.generate(6, (index) {
       final month = _shiftMonth(monthStart, index - 5);
-      final items = allTransactions
-          .where((transaction) => _isSameMonth(transaction.time, month))
-          .toList();
+      final items = allTransactions.where((transaction) => _isSameMonth(transaction.time, month)).toList();
       return _MonthTrendData(
         month: month,
         income: _sum(items, TransactionType.income),
@@ -114,59 +162,43 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-          child: _MonthSelector(
-            label: _monthLabel(_selectedMonth),
-            onPrevious: () => setState(
-              () => _selectedMonth = _shiftMonth(_selectedMonth, -1),
-            ),
-            onNext: _isSameMonth(today, _selectedMonth)
-                ? null
-                : () => setState(
-                    () => _selectedMonth = _shiftMonth(_selectedMonth, 1),
-                  ),
-          ),
+        Builder(
+          builder: (context) {
+            final controller = _tabsController;
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+              child: SizedBox(
+                height: 50,
+                child: ListenableBuilder(
+                  listenable: controller,
+                  builder: (_, _) => _tabs.keys.elementAt(controller.index) == 'payday'
+                      ? const PaydayPeriodSelector()
+                      : _MonthSelector(
+                          label: _monthLabel(_selectedMonth),
+                          onPrevious: () => setState(
+                            () => _selectedMonth = _shiftMonth(_selectedMonth, -1),
+                          ),
+                          onNext: _isSameMonth(today, _selectedMonth)
+                              ? null
+                              : () => setState(
+                                  () => _selectedMonth = _shiftMonth(_selectedMonth, 1),
+                                ),
+                        ),
+                ),
+              ),
+            );
+          },
         ),
         TabBar(
           isScrollable: true,
           tabAlignment: TabAlignment.start,
-          tabs: const [
-            Tab(text: 'Pengeluaran'),
-            Tab(text: 'Pemasukan'),
-            Tab(text: 'Anggaran'),
-            Tab(text: 'Arus kas'),
-            Tab(text: 'Aset'),
-          ],
+          controller: _tabsController,
+          tabs: _tabs.values.map((label) => Tab(text: label)).toList(),
         ),
         Expanded(
           child: TabBarView(
+            controller: _tabsController,
             children: [
-              _buildBreakdownTab(
-                transactions: expenseTransactions,
-                wallets: wallets,
-                type: TransactionType.expense,
-                byWallet: _expenseByWallet,
-                onDimensionChanged: (value) =>
-                    setState(() => _expenseByWallet = value),
-              ),
-              _buildBreakdownTab(
-                transactions: incomeTransactions,
-                wallets: wallets,
-                type: TransactionType.income,
-                byWallet: _incomeByWallet,
-                onDimensionChanged: (value) =>
-                    setState(() => _incomeByWallet = value),
-              ),
-              ListView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-                children: [
-                  MonthlyBudgetSection(
-                    month: _selectedMonth,
-                    transactions: monthTransactions,
-                  ),
-                ],
-              ),
               _buildCashFlowTab(
                 income: income,
                 expense: expense,
@@ -174,7 +206,27 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
                 transactionCount: monthTransactions.length,
                 trendMonths: trendMonths,
               ),
+              _buildBreakdownTab(
+                transactions: expenseTransactions,
+                wallets: wallets,
+                type: TransactionType.expense,
+                byWallet: _expenseByWallet,
+                onDimensionChanged: (value) => setState(() => _expenseByWallet = value),
+              ),
+              _buildBreakdownTab(
+                transactions: incomeTransactions,
+                wallets: wallets,
+                type: TransactionType.income,
+                byWallet: _incomeByWallet,
+                onDimensionChanged: (value) => setState(() => _incomeByWallet = value),
+              ),
+              ListView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+                children: [MonthlyBudgetSection(month: _selectedMonth, transactions: monthTransactions)],
+              ),
+              PaydayCycleTab(transactions: allTransactions),
               _buildAssetsTab(wallets),
+              RecurringPaymentsTab(transactions: allTransactions, wallets: wallets),
             ],
           ),
         ),
@@ -189,13 +241,8 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
     required bool byWallet,
     required ValueChanged<bool> onDimensionChanged,
   }) {
-    final total = transactions.fold<int>(
-      0,
-      (sum, transaction) => sum + transaction.amount,
-    );
-    final entries = byWallet
-        ? _walletBreakdown(transactions, wallets, type)
-        : _categoryBreakdown(transactions, type);
+    final total = transactions.fold<int>(0, (sum, transaction) => sum + transaction.amount);
+    final entries = byWallet ? _walletBreakdown(transactions, wallets, type) : _categoryBreakdown(transactions, type);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
@@ -207,16 +254,14 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
               ButtonSegment(value: true, label: Text('Dompet')),
             ],
             selected: {byWallet},
-            onSelectionChanged: (selection) =>
-                onDimensionChanged(selection.first),
+            onSelectionChanged: (selection) => onDimensionChanged(selection.first),
+            showSelectedIcon: false,
           ),
         ),
         const SizedBox(height: 14),
         if (entries.isEmpty)
           _EmptyCard(
-            icon: type == TransactionType.expense
-                ? Icons.pie_chart_outline_rounded
-                : Icons.south_west_rounded,
+            icon: type == TransactionType.expense ? Icons.pie_chart_outline_rounded : Icons.south_west_rounded,
             message: type == TransactionType.expense
                 ? 'Belum ada pengeluaran di bulan ini.'
                 : 'Belum ada pemasukan di bulan ini.',
@@ -224,9 +269,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
         else ...[
           _DonutChart(
             entries: entries,
-            centerLabel: type == TransactionType.expense
-                ? 'Total pengeluaran'
-                : 'Total pemasukan',
+            centerLabel: type == TransactionType.expense ? 'Total pengeluaran' : 'Total pemasukan',
             total: total,
           ),
           const SizedBox(height: 10),
@@ -236,19 +279,13 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
     );
   }
 
-  List<_BreakdownItem> _categoryBreakdown(
-    List<Transaction> transactions,
-    TransactionType type,
-  ) {
+  List<_BreakdownItem> _categoryBreakdown(List<Transaction> transactions, TransactionType type) {
     final grouped = <TransactionCategory, List<Transaction>>{};
     for (final transaction in transactions) {
       grouped.putIfAbsent(transaction.category, () => []).add(transaction);
     }
     final sorted = grouped.entries.toList()
-      ..sort(
-        (a, b) =>
-            _transactionTotal(b.value).compareTo(_transactionTotal(a.value)),
-      );
+      ..sort((a, b) => _transactionTotal(b.value).compareTo(_transactionTotal(a.value)));
     return sorted
         .map((entry) {
           final category = entry.key;
@@ -261,10 +298,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
               if (type == TransactionType.expense) {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => CategoryExpenseDetailPage(
-                      category: category,
-                      month: _selectedMonth,
-                    ),
+                    builder: (_) => CategoryExpenseDetailPage(category: category, month: _selectedMonth),
                   ),
                 );
               } else {
@@ -280,24 +314,15 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
         .toList(growable: false);
   }
 
-  List<_BreakdownItem> _walletBreakdown(
-    List<Transaction> transactions,
-    List<Wallet> wallets,
-    TransactionType type,
-  ) {
+  List<_BreakdownItem> _walletBreakdown(List<Transaction> transactions, List<Wallet> wallets, TransactionType type) {
     final walletMap = {for (final wallet in wallets) wallet.id: wallet};
     final grouped = <String, List<Transaction>>{};
     for (final transaction in transactions) {
-      final walletId = type == TransactionType.expense
-          ? transaction.fromWallet
-          : transaction.toWallet;
+      final walletId = type == TransactionType.expense ? transaction.fromWallet : transaction.toWallet;
       grouped.putIfAbsent(walletId ?? '', () => []).add(transaction);
     }
     final sorted = grouped.entries.toList()
-      ..sort(
-        (a, b) =>
-            _transactionTotal(b.value).compareTo(_transactionTotal(a.value)),
-      );
+      ..sort((a, b) => _transactionTotal(b.value).compareTo(_transactionTotal(a.value)));
     const colors = [
       Color(0xFF3968D6),
       Color(0xFF20A6A6),
@@ -309,8 +334,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
     final items = <_BreakdownItem>[];
     for (var index = 0; index < sorted.length; index++) {
       final entry = sorted[index];
-      final walletName =
-          walletMap[entry.key]?.name ?? 'Dompet belum ditentukan';
+      final walletName = walletMap[entry.key]?.name ?? 'Dompet belum ditentukan';
       items.add(
         _BreakdownItem(
           label: walletName,
@@ -318,8 +342,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
           color: colors[index % colors.length],
           icon: Icons.account_balance_wallet_rounded,
           onTap: () => _showTransactionDetails(
-            title:
-                '${type == TransactionType.expense ? 'Pengeluaran' : 'Pemasukan'} · $walletName',
+            title: '${type == TransactionType.expense ? 'Pengeluaran' : 'Pemasukan'} · $walletName',
             transactions: entry.value,
             total: _transactionTotal(entry.value),
           ),
@@ -366,39 +389,21 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
           ],
         ),
         const SizedBox(height: 24),
-        _SectionTitle(
-          title: 'Tren pemasukan',
-          subtitle: 'Perbandingan enam bulan terakhir',
-        ),
+        _SectionTitle(title: 'Tren pemasukan', subtitle: 'Perbandingan enam bulan terakhir'),
         const SizedBox(height: 12),
         _MonthlyTrend(
           months: trendMonths
-              .map(
-                (month) => _MonthExpense(
-                  month: month.month,
-                  amount: month.income,
-                  selected: month.selected,
-                ),
-              )
+              .map((month) => _MonthExpense(month: month.month, amount: month.income, selected: month.selected))
               .toList(growable: false),
           monthNames: _monthNames,
           color: AppColors.income,
         ),
         const SizedBox(height: 22),
-        _SectionTitle(
-          title: 'Tren pengeluaran',
-          subtitle: 'Perbandingan enam bulan terakhir',
-        ),
+        _SectionTitle(title: 'Tren pengeluaran', subtitle: 'Perbandingan enam bulan terakhir'),
         const SizedBox(height: 12),
         _MonthlyTrend(
           months: trendMonths
-              .map(
-                (month) => _MonthExpense(
-                  month: month.month,
-                  amount: month.expense,
-                  selected: month.selected,
-                ),
-              )
+              .map((month) => _MonthExpense(month: month.month, amount: month.expense, selected: month.selected))
               .toList(growable: false),
           monthNames: _monthNames,
           color: AppColors.expense,
@@ -410,9 +415,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
   Widget _buildAssetsTab(List<Wallet> wallets) {
     final activeWallets = wallets.where((wallet) => wallet.active).toList()
       ..sort((a, b) => b.balance.compareTo(a.balance));
-    final positive = activeWallets
-        .where((wallet) => wallet.balance > 0)
-        .toList(growable: false);
+    final positive = activeWallets.where((wallet) => wallet.balance > 0).toList(growable: false);
     final total = positive.fold<int>(0, (sum, wallet) => sum + wallet.balance);
     const colors = [
       Color(0xFF3968D6),
@@ -440,24 +443,15 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
             message: 'Belum ada saldo dompet positif untuk ditampilkan.',
           )
         else ...[
-          _DonutChart(
-            entries: entries,
-            centerLabel: 'Total aset',
-            total: total,
-          ),
+          _DonutChart(entries: entries, centerLabel: 'Total aset', total: total),
           const SizedBox(height: 10),
           _BreakdownList(entries: entries, total: total),
         ],
         if (activeWallets.any((wallet) => wallet.balance < 0)) ...[
           const SizedBox(height: 18),
-          _SectionTitle(
-            title: 'Saldo negatif',
-            subtitle: 'Dompet berikut memiliki saldo di bawah nol',
-          ),
+          _SectionTitle(title: 'Saldo negatif', subtitle: 'Dompet berikut memiliki saldo di bawah nol'),
           const SizedBox(height: 10),
-          ...activeWallets
-              .where((wallet) => wallet.balance < 0)
-              .map((wallet) => _NegativeWalletRow(wallet: wallet)),
+          ...activeWallets.where((wallet) => wallet.balance < 0).map((wallet) => _NegativeWalletRow(wallet: wallet)),
         ],
       ],
     );
@@ -488,11 +482,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
 }
 
 class _MonthSelector extends StatelessWidget {
-  const _MonthSelector({
-    required this.label,
-    required this.onPrevious,
-    required this.onNext,
-  });
+  const _MonthSelector({required this.label, required this.onPrevious, required this.onNext});
 
   final String label;
   final VoidCallback onPrevious;
@@ -508,9 +498,7 @@ class _MonthSelector extends StatelessWidget {
           icon: const Icon(Icons.chevron_left_rounded),
         ),
         Expanded(
-          child: Center(
-            child: Text(label, style: Theme.of(context).textTheme.titleLarge),
-          ),
+          child: Center(child: Text(label, style: Theme.of(context).textTheme.titleLarge)),
         ),
         IconButton.filledTonal(
           onPressed: onNext,
@@ -566,10 +554,7 @@ class _TransactionDetailsSheet extends StatelessWidget {
               child: Container(
                 width: 38,
                 height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.line,
-                  borderRadius: BorderRadius.circular(4),
-                ),
+                decoration: BoxDecoration(color: AppColors.line, borderRadius: BorderRadius.circular(4)),
               ),
             ),
             const SizedBox(height: 20),
@@ -590,66 +575,40 @@ class _TransactionDetailsSheet extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Total',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
+                        Text('Total', style: Theme.of(context).textTheme.bodyMedium),
                         const SizedBox(height: 4),
-                        Text(
-                          FormatterHelper.formatRupiah(total),
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
+                        Text(FormatterHelper.formatRupiah(total), style: Theme.of(context).textTheme.titleLarge),
                       ],
                     ),
                   ),
-                  Text(
-                    '${transactions.length} transaksi',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
+                  Text('${transactions.length} transaksi', style: Theme.of(context).textTheme.bodyMedium),
                 ],
               ),
             ),
             const SizedBox(height: 18),
             if (transactions.isEmpty)
-              const _EmptyCard(
-                icon: Icons.receipt_long_outlined,
-                message: 'Belum ada transaksi untuk periode ini.',
-              )
+              const _EmptyCard(icon: Icons.receipt_long_outlined, message: 'Belum ada transaksi untuk periode ini.')
             else
               ...categories.expand((entry) {
-                final categoryTotal = entry.value.fold<int>(
-                  0,
-                  (sum, transaction) => sum + transaction.amount,
-                );
+                final categoryTotal = entry.value.fold<int>(0, (sum, transaction) => sum + transaction.amount);
                 return [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(2, 10, 2, 8),
                     child: Row(
                       children: [
-                        Icon(
-                          CategoryHelper.icon(entry.key),
-                          color: CategoryHelper.color(entry.key),
-                          size: 18,
-                        ),
+                        Icon(CategoryHelper.icon(entry.key), color: CategoryHelper.color(entry.key), size: 18),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Text(
-                            CategoryHelper.title(entry.key),
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
+                          child: Text(CategoryHelper.title(entry.key), style: Theme.of(context).textTheme.titleMedium),
                         ),
                         Text(
                           FormatterHelper.formatRupiah(categoryTotal),
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       ],
                     ),
                   ),
-                  ...entry.value.map(
-                    (transaction) =>
-                        _AnalyticsTransactionRow(transaction: transaction),
-                  ),
+                  ...entry.value.map((transaction) => _AnalyticsTransactionRow(transaction: transaction)),
                 ];
               }),
           ],
@@ -667,9 +626,7 @@ class _AnalyticsTransactionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rawText = transaction.rawText.trim();
-    final color = transaction.type == TransactionType.income
-        ? AppColors.income
-        : AppColors.expense;
+    final color = transaction.type == TransactionType.income ? AppColors.income : AppColors.expense;
     final sign = transaction.type == TransactionType.income ? '+' : '−';
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -684,9 +641,7 @@ class _AnalyticsTransactionRow extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 18,
-            backgroundColor: CategoryHelper.color(
-              transaction.category,
-            ).withValues(alpha: 0.12),
+            backgroundColor: CategoryHelper.color(transaction.category).withValues(alpha: 0.12),
             child: Icon(
               CategoryHelper.icon(transaction.category),
               size: 17,
@@ -698,17 +653,11 @@ class _AnalyticsTransactionRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  BankHelper.title(transaction.bank),
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
+                Text(BankHelper.title(transaction.bank), style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: 3),
                 Text(
                   rawText.isEmpty ? 'Tidak ada rincian notifikasi' : rawText,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.muted,
-                    height: 1.35,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.muted, height: 1.35),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -722,10 +671,7 @@ class _AnalyticsTransactionRow extends StatelessWidget {
           Text(
             '$sign${FormatterHelper.formatRupiah(transaction.amount)}',
             textAlign: TextAlign.end,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w700,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: color, fontWeight: FontWeight.w700),
           ),
         ],
       ),
@@ -743,10 +689,7 @@ class _NetCard extends StatelessWidget {
     final color = net >= 0 ? AppColors.income : AppColors.expense;
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.mint.withValues(alpha: 0.58),
-        borderRadius: BorderRadius.circular(20),
-      ),
+      decoration: BoxDecoration(color: AppColors.mint.withValues(alpha: 0.58), borderRadius: BorderRadius.circular(20)),
       child: Row(
         children: [
           Container(
@@ -763,16 +706,11 @@ class _NetCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Selisih bulan ini',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
+                Text('Selisih bulan ini', style: Theme.of(context).textTheme.bodyMedium),
                 const SizedBox(height: 3),
                 Text(
                   FormatterHelper.formatRupiah(net),
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(color: color),
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(color: color),
                 ),
               ],
             ),
@@ -784,12 +722,7 @@ class _NetCard extends StatelessWidget {
 }
 
 class _SmallStatCard extends StatelessWidget {
-  const _SmallStatCard({
-    required this.icon,
-    required this.title,
-    required this.value,
-    required this.subtitle,
-  });
+  const _SmallStatCard({required this.icon, required this.title, required this.value, required this.subtitle});
 
   final IconData icon;
   final String title;
@@ -813,12 +746,7 @@ class _SmallStatCard extends StatelessWidget {
             children: [
               Icon(icon, size: 17, color: AppColors.forest),
               const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ),
+              Expanded(child: Text(title, style: Theme.of(context).textTheme.bodyMedium)),
             ],
           ),
           const SizedBox(height: 12),
@@ -853,11 +781,7 @@ class _SectionTitle extends StatelessWidget {
 }
 
 class _MonthExpense {
-  const _MonthExpense({
-    required this.month,
-    required this.amount,
-    required this.selected,
-  });
+  const _MonthExpense({required this.month, required this.amount, required this.selected});
 
   final DateTime month;
   final int amount;
@@ -865,12 +789,7 @@ class _MonthExpense {
 }
 
 class _MonthTrendData {
-  const _MonthTrendData({
-    required this.month,
-    required this.income,
-    required this.expense,
-    required this.selected,
-  });
+  const _MonthTrendData({required this.month, required this.income, required this.expense, required this.selected});
 
   final DateTime month;
   final int income;
@@ -895,11 +814,7 @@ class _BreakdownItem {
 }
 
 class _MonthlyTrend extends StatelessWidget {
-  const _MonthlyTrend({
-    required this.months,
-    required this.monthNames,
-    required this.color,
-  });
+  const _MonthlyTrend({required this.months, required this.monthNames, required this.color});
 
   final List<_MonthExpense> months;
   final List<String> monthNames;
@@ -907,10 +822,7 @@ class _MonthlyTrend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final maxAmount = months.fold<int>(
-      0,
-      (maxValue, month) => math.max(maxValue, month.amount),
-    );
+    final maxAmount = months.fold<int>(0, (maxValue, month) => math.max(maxValue, month.amount));
     return Container(
       height: 190,
       padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
@@ -939,9 +851,7 @@ class _MonthlyTrend extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 10,
                           color: month.selected ? color : AppColors.muted,
-                          fontWeight: month.selected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
+                          fontWeight: month.selected ? FontWeight.w700 : FontWeight.w500,
                         ),
                       ),
                     ),
@@ -952,9 +862,7 @@ class _MonthlyTrend extends StatelessWidget {
                     width: 24,
                     height: barHeight,
                     decoration: BoxDecoration(
-                      color: month.selected
-                          ? color
-                          : color.withValues(alpha: 0.18),
+                      color: month.selected ? color : color.withValues(alpha: 0.18),
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
@@ -964,9 +872,7 @@ class _MonthlyTrend extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 10,
                       color: month.selected ? color : AppColors.muted,
-                      fontWeight: month.selected
-                          ? FontWeight.w700
-                          : FontWeight.w500,
+                      fontWeight: month.selected ? FontWeight.w700 : FontWeight.w500,
                     ),
                   ),
                 ],
@@ -1034,14 +940,10 @@ class _BreakdownList extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   entry.label,
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(fontSize: 14),
+                                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 14),
                                 ),
                               ),
-                              Text(
-                                '${(share * 100).round()}%',
-                                style: Theme.of(context).textTheme.labelMedium,
-                              ),
+                              Text('${(share * 100).round()}%', style: Theme.of(context).textTheme.labelMedium),
                             ],
                           ),
                           const SizedBox(height: 7),
@@ -1060,17 +962,10 @@ class _BreakdownList extends StatelessWidget {
                     const SizedBox(width: 10),
                     Text(
                       FormatterHelper.formatRupiah(entry.amount),
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600, fontSize: 12),
                     ),
                     const SizedBox(width: 5),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      color: AppColors.muted,
-                      size: 20,
-                    ),
+                    const Icon(Icons.chevron_right_rounded, color: AppColors.muted, size: 20),
                   ],
                 ),
               ),
@@ -1083,11 +978,7 @@ class _BreakdownList extends StatelessWidget {
 }
 
 class _DonutChart extends StatelessWidget {
-  const _DonutChart({
-    required this.entries,
-    required this.centerLabel,
-    required this.total,
-  });
+  const _DonutChart({required this.entries, required this.centerLabel, required this.total});
 
   final List<_BreakdownItem> entries;
   final String centerLabel;
@@ -1109,20 +1000,13 @@ class _DonutChart extends StatelessWidget {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                CustomPaint(
-                  size: const Size.square(210),
-                  painter: _DonutPainter(entries),
-                ),
+                CustomPaint(size: const Size.square(210), painter: _DonutPainter(entries)),
                 SizedBox(
                   width: 112,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        centerLabel,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      Text(centerLabel, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
                       const SizedBox(height: 4),
                       FittedBox(
                         fit: BoxFit.scaleDown,
@@ -1154,9 +1038,10 @@ class _DonutPainter extends CustomPainter {
     final total = visible.fold<int>(0, (sum, entry) => sum + entry.amount);
     if (total <= 0) return;
 
+    final strokeWidth = math.min(46.0, size.shortestSide * 0.22);
     final rect = Rect.fromCircle(
       center: Offset(size.width / 2, size.height / 2),
-      radius: size.shortestSide / 2 - 2,
+      radius: math.max(0.0, (size.shortestSide - strokeWidth) / 2 - 2),
     );
     var startAngle = -math.pi / 2;
     for (final entry in visible) {
@@ -1169,7 +1054,7 @@ class _DonutPainter extends CustomPainter {
         Paint()
           ..color = entry.color
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 46
+          ..strokeWidth = strokeWidth
           ..strokeCap = StrokeCap.butt,
       );
       startAngle += sweepAngle;
@@ -1177,8 +1062,7 @@ class _DonutPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _DonutPainter oldDelegate) =>
-      oldDelegate.entries != entries;
+  bool shouldRepaint(covariant _DonutPainter oldDelegate) => oldDelegate.entries != entries;
 }
 
 class _NegativeWalletRow extends StatelessWidget {
@@ -1202,10 +1086,7 @@ class _NegativeWalletRow extends StatelessWidget {
         Expanded(child: Text('${wallet.name} · ${wallet.bank}')),
         Text(
           FormatterHelper.formatRupiah(wallet.balance),
-          style: const TextStyle(
-            color: AppColors.expense,
-            fontWeight: FontWeight.w700,
-          ),
+          style: const TextStyle(color: AppColors.expense, fontWeight: FontWeight.w700),
         ),
       ],
     ),
@@ -1231,11 +1112,7 @@ class _EmptyCard extends StatelessWidget {
       children: [
         Icon(icon, size: 30, color: AppColors.muted),
         const SizedBox(height: 10),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
+        Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
       ],
     ),
   );

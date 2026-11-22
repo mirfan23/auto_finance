@@ -8,6 +8,20 @@ class MerchantCategoryRuleDao {
 
   final AppDatabase db;
 
+  Stream<List<MerchantCategoryRulesTableData>> watchRules() => (db.select(
+    db.merchantCategoryRulesTable,
+  )..orderBy([(table) => OrderingTerm.asc(table.merchantName)])).watch();
+
+  Future<void> saveAndApplyRule({
+    required String merchantName,
+    required TransactionCategory category,
+  }) => db.transaction(() async {
+    await saveRule(merchantName: merchantName, category: category);
+    await applyAllRulesToExistingTransactions(
+      merchantKey: MerchantNameHelper.normalize(merchantName),
+    );
+  });
+
   Future<TransactionCategory?> categoryForText(String rawText) async {
     final normalizedText = MerchantNameHelper.normalize(rawText);
     final rules = await db.select(db.merchantCategoryRulesTable).get();
@@ -66,7 +80,7 @@ class MerchantCategoryRuleDao {
     });
   }
 
-  Future<int> applyAllRulesToExistingTransactions() async {
+  Future<int> applyAllRulesToExistingTransactions({String? merchantKey}) async {
     final rules = await db.select(db.merchantCategoryRulesTable).get();
     if (rules.isEmpty) return 0;
 
@@ -91,6 +105,8 @@ class MerchantCategoryRuleDao {
 
       for (final row in rows) {
         final normalizedText = MerchantNameHelper.normalize(row.rawText);
+        if (merchantKey != null && !normalizedText.contains(merchantKey))
+          continue;
         final matchingRule = applicableRules
             .where((rule) => normalizedText.contains(rule.merchantKey))
             .firstOrNull;

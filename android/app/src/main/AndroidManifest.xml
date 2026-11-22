@@ -4,7 +4,12 @@
         android:label="Auto Finance"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon"
-        android:enabled="true">
+        android:enabled="true"
+        android:allowBackup="true"
+        android:backupAgent=".FinanceBackupAgent"
+        android:fullBackupOnly="true"
+        android:fullBackupContent="@xml/finance_backup_rules"
+        android:dataExtractionRules="@xml/finance_data_extraction_rules">
         <activity
             android:name=".MainActivity"
             android:exported="true"

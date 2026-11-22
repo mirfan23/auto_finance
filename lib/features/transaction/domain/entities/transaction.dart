@@ -6,6 +6,8 @@ part 'transaction.freezed.dart';
 part 'transaction.g.dart';
 
 // dart run build_runner build --delete-conflicting-outputs
+const reviewedNotificationMarker = '[Ditinjau dari notifikasi]';
+
 @freezed
 abstract class Transaction with _$Transaction {
   const factory Transaction({

@@ -6,8 +6,6 @@ import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.SamplerConfig
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.runBlocking
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -115,13 +113,8 @@ class LocalAiModelManager(
             ),
         )
         return try {
-            val output = StringBuilder()
-            runBlocking {
-                conversation.sendMessageAsync(prompt).collect { message ->
-                    output.append(message.toString())
-                }
-            }
-            output.toString()
+            // This runs on the Android worker thread and only needs the final response.
+            conversation.sendMessage(prompt).toString()
         } finally {
             conversation.close()
         }

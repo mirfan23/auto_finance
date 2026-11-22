@@ -7,7 +7,6 @@ import 'package:auto_finance/features/transaction/application/providers/transact
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fx_helper/formatter_helper.dart';
-import 'package:intl/intl.dart';
 
 class WeeklyBudgetSection extends ConsumerStatefulWidget {
   const WeeklyBudgetSection({super.key});
@@ -27,12 +26,9 @@ class _WeeklyBudgetSectionState extends ConsumerState<WeeklyBudgetSection> {
     final weekEnd = selectedWeek.add(const Duration(days: 7));
     final transactions = ref.watch(transactionStreamProvider);
     final budgets = ref.watch(monthlyBudgetStreamProvider);
-    final weekLabel =
-        '${DateFormat('d MMM', 'id').format(selectedWeek)} – '
-        '${DateFormat('d MMM yyyy', 'id').format(weekEnd.subtract(const Duration(days: 1)))}';
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
       child: budgets.when(
         loading: () => const LinearProgressIndicator(),
         error: (error, _) =>
@@ -74,7 +70,7 @@ class _WeeklyBudgetSectionState extends ConsumerState<WeeklyBudgetSection> {
                 );
               }
 
-              return _buildPanel(context, weeklyBudgets, expenses, weekLabel);
+              return _buildPanel(context, weeklyBudgets, expenses);
             },
           );
         },
@@ -86,7 +82,6 @@ class _WeeklyBudgetSectionState extends ConsumerState<WeeklyBudgetSection> {
     BuildContext context,
     List<_WeeklyBudget> budgets,
     Map<TransactionCategory, int> expenses,
-    String weekLabel,
   ) {
     return Container(
       padding: const EdgeInsets.all(12),
@@ -106,19 +101,9 @@ class _WeeklyBudgetSectionState extends ConsumerState<WeeklyBudgetSection> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Anggaran mingguan',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          weekLabel,
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      ],
+                    child: Text(
+                      'Anggaran mingguan',
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
                   Icon(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_finance/features/transaction/data/dao/pending_transaction_dao.dart';
 import 'package:auto_finance/features/transaction/data/dao/transaction_dao.dart';
 import 'package:auto_finance/features/transaction/data/dao/merchant_category_rule_dao.dart';
@@ -158,10 +160,67 @@ class TransactionAction {
   //   await finalizePending.execute();
   // }
 
-  Future<TransactionActionResult> handle(Map data) async {
+  final _notificationLocks = <int, Future<void>>{};
+
+  Future<T> withNotificationLock<T>(int id, Future<T> Function() run) async {
+    final previous = _notificationLocks[id];
+    final release = Completer<void>();
+    _notificationLocks[id] = release.future;
+    try {
+      if (previous != null) await previous;
+      return await run();
+    } finally {
+      release.complete();
+      if (identical(_notificationLocks[id], release.future)) {
+        _notificationLocks.remove(id);
+      }
+    }
+  }
+
+  Future<void> mergeReviewedTransfer(Transaction debit, Transaction credit) {
+    final notificationId = RegExp(r'^notification_(\d+)$');
+    final ids = [debit.id, credit.id].map(
+      (id) => int.tryParse(notificationId.firstMatch(id)?.group(1) ?? ''),
+    ).whereType<int>().toSet().toList()..sort();
+
+    Future<void> merge(int index) {
+      if (index == ids.length) {
+        return transactionDao.mergeReviewedTransfer(
+          expectedDebit: debit, expectedCredit: credit,
+        );
+      }
+      return withNotificationLock(ids[index], () => merge(index + 1));
+    }
+
+    return merge(0);
+  }
+
+  Future<TransactionActionResult> handle(Map data) {
+    final id = data['id'];
+    return id is num
+        ? withNotificationLock(id.toInt(), () => _handle(data, id.toInt()))
+        : _handle(data, null);
+  }
+
+  Future<TransactionActionResult> _handle(Map data, int? id) async {
     print("🟢 TRANSACTION ACTION START");
 
-    final parsed = await pipeline(data);
+    final body = (data['text'] ?? '').toString().trim();
+    final original = body.isEmpty ? (data['title'] ?? '').toString() : body;
+    if (await transactionDao.isIgnoredNotification(original)) {
+      return TransactionActionResult.notTransaction;
+    }
+    if (id != null && await transactionDao.hasReviewedNotification('notification_$id')) {
+      return TransactionActionResult.duplicate;
+    }
+
+    if (id != null && await transactionDao.isNotificationInReviewedTransfer(id)) {
+      return TransactionActionResult.duplicate;
+    }
+
+    final assessment = await pipeline(data);
+    if (assessment.needsReview) return TransactionActionResult.waitingReview;
+    final parsed = assessment.transaction;
 
     final learnedCategory =
         parsed != null && parsed.type == TransactionType.expense

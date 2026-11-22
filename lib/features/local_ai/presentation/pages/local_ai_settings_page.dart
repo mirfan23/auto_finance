@@ -109,7 +109,7 @@ class _LocalAiSettingsPageState extends ConsumerState<LocalAiSettingsPage> {
     setState(() => _busy = true);
     try {
       await LocalAiService.saveSelectedSourceWallets({});
-      ref.invalidate(notificationAttentionCountsProvider);
+      ref.invalidate(notificationSummaryProvider);
       await LocalAiService.deleteModel();
       await _refreshModelStatus();
       if (mounted) {
@@ -135,7 +135,7 @@ class _LocalAiSettingsPageState extends ConsumerState<LocalAiSettingsPage> {
     setState(() => _selectedSources = next);
     try {
       final queued = await LocalAiService.saveSelectedSourceWallets(next);
-      ref.invalidate(notificationAttentionCountsProvider);
+      ref.invalidate(notificationSummaryProvider);
       if (queued > 0) {
         await ref.read(notificationSyncProvider).sync();
       }
@@ -157,7 +157,7 @@ class _LocalAiSettingsPageState extends ConsumerState<LocalAiSettingsPage> {
     setState(() => _selectedSources = next);
     try {
       await LocalAiService.saveSelectedSourceWallets(next);
-      ref.invalidate(notificationAttentionCountsProvider);
+      ref.invalidate(notificationSummaryProvider);
       if (mounted) _showMessage('Sumber AI lokal dinonaktifkan.');
     } catch (error) {
       if (mounted) _showMessage('Sumber belum bisa dinonaktifkan: $error');

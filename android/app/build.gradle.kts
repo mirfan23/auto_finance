@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -5,6 +7,31 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.kapt")
 }
+
+val localEnv = Properties()
+val localEnvFile = rootProject.file("../.env")
+if (localEnvFile.isFile) {
+    localEnvFile.inputStream().use(localEnv::load)
+}
+
+val releaseSigningPropertiesFile = providers.environmentVariable("AUTO_FINANCE_SIGNING_PROPERTIES")
+    .orNull
+    ?.takeIf { it.isNotBlank() }
+    ?.let(::file)
+    ?: localEnv.getProperty("AUTO_FINANCE_SIGNING_PROPERTIES")
+        ?.takeIf { it.isNotBlank() }
+        ?.let { rootProject.file("../").resolve(it) }
+    ?: file("${System.getProperty("user.home")}/.android/auto-finance-release/signing.properties")
+
+val releaseSigningProperties = Properties()
+if (releaseSigningPropertiesFile.isFile) {
+    releaseSigningPropertiesFile.inputStream().use(releaseSigningProperties::load)
+}
+
+fun releaseSigningValue(key: String): String =
+    requireNotNull(releaseSigningProperties.getProperty(key)?.takeIf { it.isNotBlank() }) {
+        "Missing Auto Finance release signing property: $key"
+    }
 
 android {
     namespace = "com.example.auto_finance"
@@ -31,11 +58,29 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (releaseSigningPropertiesFile.isFile) {
+            create("autoFinanceRelease") {
+                storeFile = releaseSigningPropertiesFile.parentFile.resolve(releaseSigningValue("storeFile"))
+                storePassword = releaseSigningValue("storePassword")
+                keyAlias = releaseSigningValue("keyAlias")
+                keyPassword = releaseSigningValue("keyPassword")
+                storeType = "PKCS12"
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("autoFinanceRelease")
+        }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        check(releaseSigningPropertiesFile.isFile) {
+            "Auto Finance release signing is required. Set AUTO_FINANCE_SIGNING_PROPERTIES to the local signing file."
         }
     }
 }

@@ -127,6 +127,7 @@ class NotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        NotificationAccessCheckWorker.recordAccessGranted(applicationContext)
 
         Log.d("NOTIF_SERVICE", "LISTENER CONNECTED")
     }
