@@ -97,6 +97,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icons/
+    - assets/bank_logos/
     - assets/images/
     - assets/lotties/
     - assets/backgrounds/

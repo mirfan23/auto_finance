@@ -179,14 +179,22 @@ class TransactionAction {
 
   Future<void> mergeReviewedTransfer(Transaction debit, Transaction credit) {
     final notificationId = RegExp(r'^notification_(\d+)$');
-    final ids = [debit.id, credit.id].map(
-      (id) => int.tryParse(notificationId.firstMatch(id)?.group(1) ?? ''),
-    ).whereType<int>().toSet().toList()..sort();
+    final ids =
+        [debit.id, credit.id]
+            .map(
+              (id) =>
+                  int.tryParse(notificationId.firstMatch(id)?.group(1) ?? ''),
+            )
+            .whereType<int>()
+            .toSet()
+            .toList()
+          ..sort();
 
     Future<void> merge(int index) {
       if (index == ids.length) {
         return transactionDao.mergeReviewedTransfer(
-          expectedDebit: debit, expectedCredit: credit,
+          expectedDebit: debit,
+          expectedCredit: credit,
         );
       }
       return withNotificationLock(ids[index], () => merge(index + 1));
@@ -218,11 +226,13 @@ class TransactionAction {
     if (await transactionDao.isIgnoredNotification(original)) {
       return TransactionActionResult.notTransaction;
     }
-    if (id != null && await transactionDao.hasReviewedNotification('notification_$id')) {
+    if (id != null &&
+        await transactionDao.hasReviewedNotification('notification_$id')) {
       return TransactionActionResult.duplicate;
     }
 
-    if (id != null && await transactionDao.isNotificationInReviewedTransfer(id)) {
+    if (id != null &&
+        await transactionDao.isNotificationInReviewedTransfer(id)) {
       return TransactionActionResult.duplicate;
     }
 
@@ -277,10 +287,16 @@ class TransactionAction {
     final pendingCandidates = await pendingDao.getPending();
     final pendingDuplicate = duplicate.findMatch(resolved, pendingCandidates);
     if (pendingDuplicate != null) {
-      await pendingDao.appendNotificationText(
-        pendingDuplicate.id,
-        resolved.rawText,
-      );
+      if (duplicate.matchesGoPayJago(pendingDuplicate, resolved)) {
+        await pendingDao.insert(
+          duplicate.enrichGoPayJago(pendingDuplicate, resolved),
+        );
+      } else {
+        await pendingDao.appendNotificationText(
+          pendingDuplicate.id,
+          resolved.rawText,
+        );
+      }
       print("♻️ MATCHED EXISTING PENDING => ${pendingDuplicate.id}");
 
       // A previous sync may have left this exact notification in the pending
@@ -344,7 +360,16 @@ class TransactionAction {
             )
             .toList();
 
-    if (duplicate(incoming, savedTransactions)) {
+    final equivalent = duplicate.findMatch(resolved, savedTransactions);
+    if (equivalent != null &&
+        duplicate.matchesGoPayJago(equivalent, resolved)) {
+      await transactionDao.updateGoPayJagoDetails(
+        duplicate.enrichGoPayJago(equivalent, resolved),
+      );
+      return TransactionActionResult.duplicate;
+    }
+
+    if (equivalent != null) {
       final matches = savedTransactions.where((item) {
         final sameNotification = duplicate.sameNotificationText(
           item.rawText,
@@ -379,13 +404,10 @@ class TransactionAction {
         );
         print("🔧 DUPLICATE TRANSACTIONS RECONCILED => ${matches.length}");
       } else {
-        final equivalent = duplicate.findMatch(incoming, savedTransactions);
-        if (equivalent != null) {
-          await transactionDao.appendNotificationText(
-            equivalent.id,
-            incoming.rawText,
-          );
-        }
+        await transactionDao.appendNotificationText(
+          equivalent.id,
+          incoming.rawText,
+        );
       }
 
       print("⛔ DUPLICATE SAVED TRANSACTION IGNORED");

@@ -1,4 +1,6 @@
+import 'package:auto_finance/features/wallet/presentation/widgets/wallet_brand_icon.dart';
 import 'package:auto_finance/app/theme.dart';
+import 'package:auto_finance/core/helpers/bank_helper.dart';
 import 'package:auto_finance/features/wallet/application/providers/wallet_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,9 +16,12 @@ class AddWalletDialog extends ConsumerStatefulWidget {
 class _AddWalletDialogState extends ConsumerState<AddWalletDialog> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _customServiceController = TextEditingController();
   final _balanceController = TextEditingController();
 
   String _selectedBank = 'BCA';
+  static const _customService = 'Lainnya';
+  bool _showMore = false;
   bool _isSaving = false;
 
   static const _banks = [
@@ -33,6 +38,7 @@ class _AddWalletDialogState extends ConsumerState<AddWalletDialog> {
   @override
   void dispose() {
     _nameController.dispose();
+    _customServiceController.dispose();
     _balanceController.dispose();
     super.dispose();
   }
@@ -85,7 +91,7 @@ class _AddWalletDialogState extends ConsumerState<AddWalletDialog> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Hubungkan akun untuk memantau saldomu.',
+                            'Catat saldo bank, e-wallet, atau uang tunai.',
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                         ],
@@ -109,7 +115,30 @@ class _AddWalletDialogState extends ConsumerState<AddWalletDialog> {
                       spacing: 10,
                       runSpacing: 10,
                       children: [
-                        for (final bank in _banks)
+                        for (final bank in [
+                          ..._banks,
+                          for (final name in [
+                            'Mandiri',
+                            'BNI',
+                            'BRI',
+                            'SeaBank',
+                            'DANA',
+                            'OVO',
+                            'Tunai',
+                          ])
+                            if (_showMore || _selectedBank == name)
+                              _BankOptionData(
+                                name,
+                                BankHelper.icon(name),
+                                BankHelper.color(name),
+                              ),
+                          if (_showMore || _selectedBank == _customService)
+                            const _BankOptionData(
+                              _customService,
+                              Icons.more_horiz_rounded,
+                              AppColors.forest,
+                            ),
+                        ])
                           SizedBox(
                             width: width,
                             child: _BankOption(
@@ -123,6 +152,34 @@ class _AddWalletDialogState extends ConsumerState<AddWalletDialog> {
                     );
                   },
                 ),
+                TextButton.icon(
+                  onPressed: () => setState(() {
+                    _showMore = !_showMore;
+                  }),
+                  icon: Icon(_showMore ? Icons.expand_less : Icons.expand_more),
+                  label: Text(
+                    _showMore
+                        ? 'Sembunyikan pilihan tambahan'
+                        : 'Lihat pilihan lain',
+                  ),
+                ),
+                if (_selectedBank == _customService) ...[
+                  const _FieldLabel(title: 'Nama layanan'),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _customServiceController,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+                    maxLength: 32,
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Masukkan nama layanan'
+                        : null,
+                    decoration: const InputDecoration(
+                      hintText: 'Contoh: Bank atau e-wallet lain',
+                      counterText: '',
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 22),
                 const _FieldLabel(title: 'Nama dompet'),
                 const SizedBox(height: 8),
@@ -226,7 +283,9 @@ class _AddWalletDialogState extends ConsumerState<AddWalletDialog> {
           .read(createWalletProvider)
           .call(
             name: _nameController.text.trim(),
-            bank: _selectedBank,
+            bank: _selectedBank == _customService
+                ? _customServiceController.text.trim()
+                : _selectedBank,
             balance: _balanceController.text.trim().isEmpty
                 ? 0
                 : FormatterHelper.parseCurrency(_balanceController.text),
@@ -307,7 +366,12 @@ class _BankOption extends StatelessWidget {
                     color: data.color.withValues(alpha: .11),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(data.icon, color: data.color, size: 20),
+                  child: Center(
+                    child: WalletBrandIcon(
+                      bank: data.name,
+                      fallback: Icon(data.icon, color: data.color, size: 20),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 9),
                 Expanded(

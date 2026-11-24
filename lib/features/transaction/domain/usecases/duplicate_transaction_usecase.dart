@@ -1,3 +1,5 @@
+import 'package:auto_finance/core/helpers/gopay_jago_payment.dart';
+import 'package:auto_finance/core/helpers/notification_text_merger.dart';
 import '../entities/transaction.dart';
 import '../entities/transaction_type.dart';
 
@@ -37,6 +39,7 @@ class DuplicateTransactionUseCase {
         .difference(second.time)
         .inMilliseconds
         .abs();
+    if (matchesGoPayJago(first, second)) return true;
     if (sameNotificationText(first.rawText, second.rawText)) {
       return diffInMilliseconds <= _sameNotificationWindow.inMilliseconds;
     }
@@ -48,9 +51,57 @@ class DuplicateTransactionUseCase {
   }
 
   Duration lookupWindowFor(Transaction transaction) {
+    if (transaction.bank == 'Jago' &&
+        (GoPayJagoPayment.receipt(transaction.rawText) != null ||
+            GoPayJagoPayment.isBankDebit(transaction.rawText))) {
+      return GoPayJagoPayment.window;
+    }
     return _isGoPayGooglePlayVariant(transaction.rawText)
         ? _gopayGooglePlayWindow
         : _sameNotificationWindow;
+  }
+
+  bool matchesGoPayJago(Transaction first, Transaction second) {
+    if (!first.id.startsWith('notification_') ||
+        !second.id.startsWith('notification_') ||
+        first.type != TransactionType.expense ||
+        second.type != TransactionType.expense ||
+        first.amount != second.amount ||
+        first.bank != 'Jago' ||
+        second.bank != 'Jago' ||
+        first.fromWallet != second.fromWallet) {
+      return false;
+    }
+    final elapsed = first.time.difference(second.time).abs();
+    final firstReceipt = GoPayJagoPayment.receipt(first.rawText);
+    final secondReceipt = GoPayJagoPayment.receipt(second.rawText);
+    if (firstReceipt != null && secondReceipt != null) {
+      return sameNotificationText(firstReceipt, secondReceipt) &&
+          elapsed <= GoPayJagoPayment.repeatedReceiptWindow;
+    }
+    if (elapsed > GoPayJagoPayment.window) return false;
+    return (firstReceipt != null &&
+            !GoPayJagoPayment.isBankDebit(first.rawText) &&
+            GoPayJagoPayment.isBankDebit(second.rawText)) ||
+        (secondReceipt != null &&
+            !GoPayJagoPayment.isBankDebit(second.rawText) &&
+            GoPayJagoPayment.isBankDebit(first.rawText));
+  }
+
+  Transaction enrichGoPayJago(Transaction existing, Transaction incoming) {
+    final receipt = GoPayJagoPayment.receipt(existing.rawText);
+    if (receipt != null) {
+      return existing.copyWith(
+        rawText: NotificationTextMerger.merge(
+          existing.rawText,
+          incoming.rawText,
+        ),
+      );
+    }
+    return existing.copyWith(
+      category: incoming.category,
+      rawText: NotificationTextMerger.merge(incoming.rawText, existing.rawText),
+    );
   }
 
   bool sameNotificationText(String first, String second) =>

@@ -52,7 +52,12 @@ final appRouter = GoRouter(
             : null,
       ),
     ),
-    GoRoute(path: '/inbox', builder: (_, _) => const TransferInboxPage()),
+    GoRoute(
+      path: '/inbox',
+      builder: (_, state) => TransferInboxPage(
+        initialIndex: state.uri.queryParameters['tab'] == 'informasi' ? 1 : 0,
+      ),
+    ),
     GoRoute(
       path: '/inbox/transfer',
       builder: (_, state) => TransferConfirmationPage(

@@ -99,6 +99,11 @@ class NotificationSyncProvider {
         attempted++;
 
         try {
+          if (item['packageName'] == 'com.example.auto_finance') {
+            await NotificationDbService.markProcessed(id);
+            completed++;
+            continue;
+          }
           debugPrint(
             'SYNC => id=$id | ${item["packageName"]} | '
             '${item["title"]} | ${item["text"]}',

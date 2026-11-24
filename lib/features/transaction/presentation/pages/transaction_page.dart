@@ -101,8 +101,7 @@ class _TransactionPageState extends ConsumerState<TransactionPage> {
         title: const Text('Transaksi'),
         actions: [
           const InboxButton(),
-          if (!showAttention || !transactions.hasValue)
-            IconButton(
+          IconButton(
               icon: const Icon(Icons.notifications_outlined),
               tooltip: 'Tinjau notifikasi',
               onPressed: () => context.push('/notifications/action-required'),

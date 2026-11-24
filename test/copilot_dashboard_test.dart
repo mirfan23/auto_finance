@@ -83,11 +83,11 @@ void main() {
       expect(find.text('Ringkasan keuangan'), findsOneWidget);
       final homeScroll = find.byType(Scrollable).first;
       await tester.scrollUntilVisible(
-        find.text('Safe to Spend'),
+        find.text('Estimasi belanja tambahan sampai gajian'),
         300,
         scrollable: homeScroll,
       );
-      expect(find.textContaining('Belum tersedia'), findsOneWidget);
+      expect(find.textContaining('minimal 14 hari'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Transaksi terbaru'),
         300,

@@ -1,3 +1,4 @@
+import 'package:auto_finance/features/wallet/presentation/widgets/wallet_brand_icon.dart';
 import 'package:auto_finance/core/helpers/bank_helper.dart';
 import 'package:auto_finance/core/providers/money_visibility_provider.dart';
 import 'package:auto_finance/features/wallet/domain/entities/wallet.dart';
@@ -40,9 +41,13 @@ class WalletItem extends ConsumerWidget {
                   backgroundColor: BankHelper.color(
                     wallet.bank,
                   ).withValues(alpha: .10),
-                  child: Icon(
-                    BankHelper.icon(wallet.bank),
-                    color: BankHelper.color(wallet.bank),
+                  child: WalletBrandIcon(
+                    bank: wallet.bank,
+                    width: 38,
+                    fallback: Icon(
+                      BankHelper.icon(wallet.bank),
+                      color: BankHelper.color(wallet.bank),
+                    ),
                   ),
                 ),
 

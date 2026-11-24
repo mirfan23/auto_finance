@@ -1,3 +1,4 @@
+import 'package:auto_finance/features/wallet/presentation/widgets/wallet_brand_icon.dart';
 import 'package:auto_finance/app/theme.dart';
 import 'package:auto_finance/core/helpers/bank_helper.dart';
 import 'package:auto_finance/core/providers/money_visibility_provider.dart';
@@ -131,9 +132,10 @@ class _WalletDetailPageState extends ConsumerState<WalletDetailPage> {
                 CircleAvatar(
                   radius: 23,
                   backgroundColor: Colors.white.withValues(alpha: 0.14),
-                  child: Icon(
-                    BankHelper.icon(wallet.bank),
-                    color: Colors.white,
+                  child: WalletBrandIcon(
+                    bank: wallet.bank,
+                    width: 38,
+                    fallback: Icon(BankHelper.icon(wallet.bank), color: Colors.white),
                   ),
                 ),
                 const SizedBox(width: 14),

@@ -17,13 +17,6 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   final _visited = <AppTab>{};
 
-  static const _pages = [
-    TransactionPage(),
-    WalletPage(),
-    AnalyticsPage(),
-    CopilotAiPage(),
-  ];
-
   @override
   Widget build(BuildContext context) {
     final index = ref.watch(bottomNavIndexProvider);
@@ -36,7 +29,15 @@ class _AppShellState extends ConsumerState<AppShell> {
           children: [
             for (final tab in AppTab.values)
               if (_visited.contains(tab))
-                TickerMode(enabled: tab == index, child: _pages[tab.index])
+                TickerMode(
+                  enabled: tab == index,
+                  child: switch (tab) {
+                    AppTab.transactions => const TransactionPage(),
+                    AppTab.wallets => const WalletPage(),
+                    AppTab.analytics => AnalyticsPage(active: tab == index),
+                    AppTab.ai => const CopilotAiPage(),
+                  },
+                )
               else
                 const SizedBox.shrink(),
           ],

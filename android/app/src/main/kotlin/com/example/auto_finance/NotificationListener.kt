@@ -148,6 +148,7 @@ class NotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(
         sbn: StatusBarNotification
     ) {
+        if (sbn.packageName == packageName) return
         Log.d(
             "NOTIF_SERVICE",
             "SERVICE RECEIVED NOTIFICATION"

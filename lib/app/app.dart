@@ -1,3 +1,6 @@
+import 'package:auto_finance/features/analytics/application/recurring_bill_provider.dart';
+import 'package:auto_finance/features/inbox/application/insight_alerts.dart';
+import 'package:auto_finance/features/inbox/application/financial_insights_provider.dart';
 import 'package:auto_finance/core/services/finance_widget_sync_service.dart';
 import 'package:auto_finance/app/router.dart';
 import 'package:auto_finance/app/theme.dart';
@@ -31,9 +34,21 @@ class _AppRootState extends ConsumerState<MyApp> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
-      onStateChange: (state) =>
-          _foregroundSync?.setForeground(state == AppLifecycleState.resumed),
+      onStateChange: (state) {
+        final active = state == AppLifecycleState.resumed;
+        _foregroundSync?.setForeground(active);
+        if (active) {
+          _openInsightInbox();
+          if (_foregroundSync != null &&
+              ref.read(insightAlertsEnabledProvider).valueOrNull == true) {
+            ref.invalidate(financialInsightsProvider);
+          }
+        }
+      },
     );
+    insightAlertsChannel.setMethodCallHandler((call) async {
+      if (call.method == 'openInbox') await _openInsightInbox();
+    });
 
     Future.microtask(() async {
       try {
@@ -47,6 +62,14 @@ class _AppRootState extends ConsumerState<MyApp> {
           debugPrint(
             'Reconciled $removedGoPayDuplicate reported GoPay Google Play duplicate(s).',
           );
+        }
+
+        const goPayJagoRepairKey = 'goPayJagoDuplicateTriplesRepairV1';
+        if (!(preferences.getBool(goPayJagoRepairKey) ?? false)) {
+          await ref
+              .read(transactionDaoProvider)
+              .reconcileLegacyGoPayJagoTriples();
+          await preferences.setBool(goPayJagoRepairKey, true);
         }
 
         final reconciledPocketMovements = await ref
@@ -85,6 +108,8 @@ class _AppRootState extends ConsumerState<MyApp> {
 
       if (!mounted) return;
       NotificationBus.start(ref);
+      await _openInsightInbox();
+      if (!mounted) return;
       final sync = ref.read(notificationSyncProvider);
       final coordinator = ForegroundNotificationSync(
         pendingTimes: ref.read(pendingDaoProvider).watchPendingTimes(),
@@ -94,6 +119,9 @@ class _AppRootState extends ConsumerState<MyApp> {
         },
       );
       _foregroundSync = coordinator;
+      if (ref.read(insightAlertsEnabledProvider).valueOrNull == true) {
+        ref.invalidate(financialInsightsProvider);
+      }
       final lifecycleState = WidgetsBinding.instance.lifecycleState;
       coordinator.setForeground(
         lifecycleState == null || lifecycleState == AppLifecycleState.resumed,
@@ -101,8 +129,28 @@ class _AppRootState extends ConsumerState<MyApp> {
     });
   }
 
+  Future<void> _openInsightInbox() async {
+    try {
+      if (appRouter.state.uri.path == '/splash') return;
+      final shouldOpen = await insightAlertsChannel.invokeMethod<bool>(
+        'consumeOpenInbox',
+      );
+      if (!mounted || shouldOpen != true) return;
+      const target = '/inbox?tab=informasi';
+      final uri = appRouter.state.uri;
+      if (uri.path == '/inbox') {
+        appRouter.pushReplacement(target);
+      } else {
+        appRouter.push(target);
+      }
+    } catch (error) {
+      debugPrint('Insight notification route unavailable: $error');
+    }
+  }
+
   @override
   void dispose() {
+    insightAlertsChannel.setMethodCallHandler(null);
     _lifecycle.dispose();
     _foregroundSync?.dispose();
     super.dispose();
@@ -113,6 +161,33 @@ class _AppRootState extends ConsumerState<MyApp> {
     ref.listen(walletStreamProvider, (_, _) => _syncFinanceWidget());
     ref.listen(transactionStreamProvider, (_, _) => _syncFinanceWidget());
     ref.listen(monthlyBudgetStreamProvider, (_, _) => _syncFinanceWidget());
+
+    final alertEnabled =
+        ref.watch(insightAlertsEnabledProvider).valueOrNull == true;
+    ref.listen(insightAlertsEnabledProvider, (_, state) {
+      if (state.valueOrNull == true) ref.invalidate(financialInsightsProvider);
+    });
+    if (alertEnabled) {
+      ref.listen(financialInsightsProvider, (_, next) async {
+        final feed = next.asData?.value;
+        if (feed == null ||
+            _foregroundSync == null ||
+            WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
+          return;
+        try {
+          await insightAlertsChannel.invokeMethod<void>('schedule', [
+            ...insightAlertCandidates(feed),
+            ...recurringAlertCandidates(
+              ref.read(confirmedBillsProvider).valueOrNull ?? const [],
+              feed,
+              DateTime.now(),
+            ),
+          ]);
+        } catch (error) {
+          debugPrint('Insight alert could not be scheduled: $error');
+        }
+      });
+    }
 
     initializeDateFormatting('id');
     return MaterialApp.router(

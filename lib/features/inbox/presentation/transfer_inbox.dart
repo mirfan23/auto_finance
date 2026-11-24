@@ -1,3 +1,4 @@
+import 'package:auto_finance/features/inbox/application/financial_insights_provider.dart';
 import 'package:auto_finance/features/inbox/presentation/financial_insights_list.dart';
 import 'package:auto_finance/features/notification/application/providers/notification_attention_provider.dart';
 import 'dart:convert';
@@ -23,7 +24,7 @@ class InboxButton extends ConsumerWidget {
         ref.watch(cycleTransferCandidatesProvider).length +
         (ref.watch(actionableNotificationsProvider).valueOrNull?.length ?? 0);
     return IconButton(
-      tooltip: count == 0 ? 'Inbox' : 'Inbox · $count perlu tindakan',
+      tooltip: count == 0 ? 'Inbox · Tindakan dan informasi' : 'Inbox · $count perlu tindakan',
       icon: Badge.count(
         count: count,
         isLabelVisible: count > 0,
@@ -34,8 +35,33 @@ class InboxButton extends ConsumerWidget {
   }
 }
 
+class _EmptyInboxActions extends ConsumerWidget {
+  const _EmptyInboxActions();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hasInsights =
+        ref.watch(financialInsightsProvider).valueOrNull?.active.isNotEmpty == true;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Belum ada tindakan yang diperlukan.'),
+          if (hasInsights)
+            TextButton(
+              onPressed: () => DefaultTabController.of(context).animateTo(1),
+              child: const Text('Lihat Informasi'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class TransferInboxPage extends ConsumerWidget {
-  const TransferInboxPage({super.key});
+  const TransferInboxPage({super.key, this.initialIndex = 0});
+
+  final int initialIndex;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -44,7 +70,9 @@ class TransferInboxPage extends ConsumerWidget {
     final notifications = ref.watch(actionableNotificationsProvider);
     final reviewItems = notifications.valueOrNull ?? const [];
     return DefaultTabController(
+      key: ValueKey(initialIndex),
       length: 3,
+      initialIndex: initialIndex,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Inbox'),
@@ -67,7 +95,7 @@ class TransferInboxPage extends ConsumerWidget {
                 (history.hasError || notifications.hasError))
               const Center(child: Text('Saran belum bisa diperiksa.'))
             else if (pending.isEmpty && reviewItems.isEmpty)
-              const Center(child: Text('Belum ada tindakan yang diperlukan.'))
+              const _EmptyInboxActions()
             else
               ListView(
                 padding: const EdgeInsets.all(16),

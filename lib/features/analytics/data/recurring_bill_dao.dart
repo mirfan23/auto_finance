@@ -18,21 +18,31 @@ class ConfirmedBill {
   final RecurringBill bill;
   final Map<DateTime, String> paid;
 
-  DateTime get nextDue {
-    var due = bill.firstDue;
-    var cycle = 0;
-    while (paid.containsKey(due)) {
-      cycle++;
-      final anchor = bill.firstDue;
-      if (bill.monthly) {
-        final month = DateTime(anchor.year, anchor.month + cycle);
-        final lastDay = DateTime(month.year, month.month + 1, 0).day;
-        due = DateTime(month.year, month.month, math.min(anchor.day, lastDay));
-      } else {
-        due = DateTime(anchor.year, anchor.month, anchor.day + cycle * 7);
-      }
+  DateTime _dueAt(int cycle) {
+    final anchor = bill.firstDue;
+    if (cycle == 0) return anchor;
+    if (!bill.monthly) {
+      return DateTime(anchor.year, anchor.month, anchor.day + cycle * 7);
     }
-    return due;
+    final month = DateTime(anchor.year, anchor.month + cycle);
+    final lastDay = DateTime(month.year, month.month + 1, 0).day;
+    return DateTime(month.year, month.month, math.min(anchor.day, lastDay));
+  }
+
+  DateTime get nextDue {
+    var cycle = 0;
+    while (paid.containsKey(_dueAt(cycle))) {
+      cycle++;
+    }
+    return _dueAt(cycle);
+  }
+
+  Iterable<DateTime> unpaidDatesBefore(DateTime end) sync* {
+    for (var cycle = 0; ; cycle++) {
+      final due = _dueAt(cycle);
+      if (!due.isBefore(end)) return;
+      if (!paid.containsKey(due)) yield due;
+    }
   }
 
   MapEntry<DateTime, String>? get lastPayment =>

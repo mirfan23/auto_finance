@@ -1,6 +1,7 @@
 package com.example.auto_finance
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
@@ -22,6 +23,16 @@ class MainActivity : FlutterActivity() {
                     mapOf("downloadedBytes" to downloaded, "totalBytes" to total),
                 )
             }
+        }
+    }
+
+    private var insightAlertsChannel: MethodChannel? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == InsightAlertWorker.OPEN_INSIGHTS) {
+            insightAlertsChannel?.invokeMethod("openInbox", null)
         }
     }
 
@@ -55,6 +66,36 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        insightAlertsChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger, "auto_finance/insight_alerts"
+        ).apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "enabled" -> result.success(InsightAlertWorker.enabled(applicationContext))
+                    "setEnabled" -> {
+                        val enabled = call.arguments == true
+                        InsightAlertWorker.setEnabled(applicationContext, enabled)
+                        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 9025)
+                        }
+                        result.success(null)
+                    }
+                    "schedule" -> {
+                        InsightAlertWorker.update(applicationContext, call.arguments as? List<Map<*, *>> ?: emptyList())
+                        result.success(null)
+                    }
+                    "consumeOpenInbox" -> {
+                        val open = intent?.action == InsightAlertWorker.OPEN_INSIGHTS
+                        if (open) intent?.action = null
+                        result.success(open)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
 
         // Safety net alongside BootReceiver's scheduling — enqueueUniquePeriodicWork
         // with KEEP is a no-op if the periodic check is already scheduled.
@@ -313,7 +354,9 @@ class MainActivity : FlutterActivity() {
                             Thread {
                                 try {
                                     val dao = DbProvider.get(applicationContext).notificationDao()
-                                    val sources = dao.getNotificationSourceCounts().map { source ->
+                                    val sources = dao.getNotificationSourceCounts()
+                                        .filterNot { it.packageName == packageName }
+                                        .map { source ->
                                         val label = try {
                                             val appInfo = packageManager.getApplicationInfo(source.packageName, 0)
                                             packageManager.getApplicationLabel(appInfo).toString()
@@ -335,7 +378,7 @@ class MainActivity : FlutterActivity() {
                         }
                         "requeueAiSourceNotifications" -> {
                             val packageNames = call.argument<List<*>>("packageNames")
-                                .orEmpty().filterIsInstance<String>().distinct()
+                                .orEmpty().filterIsInstance<String>().filterNot { it == packageName }.distinct()
                             if (packageNames.isEmpty()) {
                                 result.success(0)
                             } else {

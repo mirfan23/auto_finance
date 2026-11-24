@@ -1,5 +1,8 @@
 import 'dart:convert';
 
+import 'package:auto_finance/core/helpers/gopay_jago_payment.dart';
+import 'package:auto_finance/features/transaction/domain/usecases/duplicate_transaction_usecase.dart';
+
 import 'package:auto_finance/features/transaction/domain/usecases/transfer/transfer_pairing_usecase.dart';
 import 'package:auto_finance/data/local/database/app_database.dart';
 import 'package:auto_finance/core/helpers/jago_notification_helper.dart';
@@ -131,28 +134,45 @@ class TransactionDao {
     required Transaction expectedCredit,
   }) => db.transaction(() async {
     final ids = [expectedDebit.id, expectedCredit.id];
-    final (debit, credit) = await _currentTransferLegs(expectedDebit, expectedCredit);
+    final (debit, credit) = await _currentTransferLegs(
+      expectedDebit,
+      expectedCredit,
+    );
     await _ensureTransferUndecided(debit.id, credit.id);
     final from = debit.fromWallet;
     final to = credit.toWallet;
     if (debit.type != TransactionType.expense ||
         credit.type != TransactionType.income ||
-        debit.amount <= 0 || debit.amount != credit.amount ||
-        from == null || from.isEmpty || to == null || to.isEmpty || from == to ||
-        debit.toWallet != null || credit.fromWallet != null ||
-        debit.time.difference(credit.time).abs() > TransferPairingUseCase.pairingWindow) {
+        debit.amount <= 0 ||
+        debit.amount != credit.amount ||
+        from == null ||
+        from.isEmpty ||
+        to == null ||
+        to.isEmpty ||
+        from == to ||
+        debit.toWallet != null ||
+        credit.fromWallet != null ||
+        debit.time.difference(credit.time).abs() >
+            TransferPairingUseCase.pairingWindow) {
       throw StateError('Pasangan transfer tidak valid.');
     }
-    final bill = await (db.select(db.recurringBillPayments)
-      ..where((table) => table.transactionId.isIn(ids))
-      ..limit(1)).getSingleOrNull();
+    final bill =
+        await (db.select(db.recurringBillPayments)
+              ..where((table) => table.transactionId.isIn(ids))
+              ..limit(1))
+            .getSingleOrNull();
     if (bill != null) {
-      throw StateError('Lepaskan tautan pembayaran di Statistik → Berulang terlebih dahulu.');
+      throw StateError(
+        'Lepaskan tautan pembayaran di Statistik → Berulang terlebih dahulu.',
+      );
     }
-    final pending = await (db.select(db.pendingTransactionsTable)
-      ..where((table) => table.id.isIn(ids))
-      ..limit(1)).getSingleOrNull();
-    if (pending != null) throw StateError('Salah satu transaksi masih diproses.');
+    final pending =
+        await (db.select(db.pendingTransactionsTable)
+              ..where((table) => table.id.isIn(ids))
+              ..limit(1))
+            .getSingleOrNull();
+    if (pending != null)
+      throw StateError('Salah satu transaksi masih diproses.');
 
     final id = 'transfer_reviewed_${debit.id}_${credit.id}';
     if (await exists(id)) throw StateError('Transfer sudah tercatat.');
@@ -166,43 +186,57 @@ class TransactionDao {
       time: debit.time,
     );
     await _recordTransferDecision(debit, credit, transferId: id);
-    await (db.delete(db.transactionsTable)..where((table) => table.id.isIn(ids))).go();
+    await (db.delete(
+      db.transactionsTable,
+    )..where((table) => table.id.isIn(ids))).go();
     // Both original legs already affected their wallets by the transfer amount.
   });
 
-  Stream<List<TransferReviewDecision>> watchTransferDecisions() =>
-      (db.select(db.transferReviewDecisions)
-        ..orderBy([(row) => OrderingTerm.desc(row.decidedAt)]))
-      .watch();
+  Stream<List<TransferReviewDecision>> watchTransferDecisions() => (db.select(
+    db.transferReviewDecisions,
+  )..orderBy([(row) => OrderingTerm.desc(row.decidedAt)])).watch();
 
-  Future<void> rejectReviewedTransfer(Transaction expectedDebit, Transaction expectedCredit) =>
-      db.transaction(() async {
-        final (debit, credit) = await _currentTransferLegs(expectedDebit, expectedCredit);
-        await _ensureTransferUndecided(debit.id, credit.id);
-        await _recordTransferDecision(debit, credit);
-      });
+  Future<void> rejectReviewedTransfer(
+    Transaction expectedDebit,
+    Transaction expectedCredit,
+  ) => db.transaction(() async {
+    final (debit, credit) = await _currentTransferLegs(
+      expectedDebit,
+      expectedCredit,
+    );
+    await _ensureTransferUndecided(debit.id, credit.id);
+    await _recordTransferDecision(debit, credit);
+  });
 
   Future<(Transaction, Transaction)> _currentTransferLegs(
     Transaction expectedDebit,
     Transaction expectedCredit,
   ) async {
     final ids = [expectedDebit.id, expectedCredit.id];
-    final originals = await (db.select(db.transactionsTable)
-      ..where((table) => table.id.isIn(ids))).get();
+    final originals = await (db.select(
+      db.transactionsTable,
+    )..where((table) => table.id.isIn(ids))).get();
     final byId = {for (final row in originals) row.id: _toTransaction(row)};
     final debit = byId[expectedDebit.id];
     final credit = byId[expectedCredit.id];
-    if (debit == null || credit == null ||
-        debit != expectedDebit || credit != expectedCredit) {
-      throw StateError('Transaksi sudah berubah. Periksa kembali daftar pratinjau.');
+    if (debit == null ||
+        credit == null ||
+        debit != expectedDebit ||
+        credit != expectedCredit) {
+      throw StateError(
+        'Transaksi sudah berubah. Periksa kembali daftar pratinjau.',
+      );
     }
     return (debit, credit);
   }
 
   Future<void> _ensureTransferUndecided(String debitId, String creditId) async {
-    final decided = await (db.select(db.transferReviewDecisions)
-      ..where((row) => row.debitId.equals(debitId) & row.creditId.equals(creditId)))
-        .getSingleOrNull();
+    final decided =
+        await (db.select(db.transferReviewDecisions)..where(
+              (row) =>
+                  row.debitId.equals(debitId) & row.creditId.equals(creditId),
+            ))
+            .getSingleOrNull();
     if (decided != null) throw StateError('Saran ini sudah ditinjau.');
   }
 
@@ -211,32 +245,46 @@ class TransactionDao {
     Transaction credit, {
     String? transferId,
   }) async {
-    await db.into(db.transferReviewDecisions).insert(
-      TransferReviewDecisionsCompanion.insert(
-        debitId: debit.id,
-        creditId: credit.id,
-        debitSnapshot: jsonEncode(debit.toJson()),
-        creditSnapshot: jsonEncode(credit.toJson()),
-        transferId: Value(transferId),
-        decidedAt: DateTime.now(),
-      ),
-    );
+    await db
+        .into(db.transferReviewDecisions)
+        .insert(
+          TransferReviewDecisionsCompanion.insert(
+            debitId: debit.id,
+            creditId: credit.id,
+            debitSnapshot: jsonEncode(debit.toJson()),
+            creditSnapshot: jsonEncode(credit.toJson()),
+            transferId: Value(transferId),
+            decidedAt: DateTime.now(),
+          ),
+        );
   }
 
   Future<bool> isNotificationInReviewedTransfer(int notificationId) async {
     final reference = 'notification_$notificationId';
-    final row = await (db.select(db.transactionsTable)
-      ..where((table) => _transferLegMatches(table.id, reference, reviewedOnly: true))
-      ..limit(1)).getSingleOrNull();
+    final row =
+        await (db.select(db.transactionsTable)
+              ..where(
+                (table) => _transferLegMatches(
+                  table.id,
+                  reference,
+                  reviewedOnly: true,
+                ),
+              )
+              ..limit(1))
+            .getSingleOrNull();
     return row != null;
   }
 
   Future<bool> hasSavedTransferForLeg(String legId) async {
-    final row = await (db.select(db.transactionsTable)
-      ..where((table) =>
-         table.type.equals(TransactionType.transfer.name) &
-         _transferLegMatches(table.id, legId))
-      ..limit(1)).getSingleOrNull();
+    final row =
+        await (db.select(db.transactionsTable)
+              ..where(
+                (table) =>
+                    table.type.equals(TransactionType.transfer.name) &
+                    _transferLegMatches(table.id, legId),
+              )
+              ..limit(1))
+            .getSingleOrNull();
     return row != null;
   }
 
@@ -245,12 +293,17 @@ class TransactionDao {
     String id, {
     bool reviewedOnly = false,
   }) {
-    final leg = id.replaceAll('!', '!!').replaceAll('_', '!_').replaceAll('%', '!%');
+    final leg = id
+        .replaceAll('!', '!!')
+        .replaceAll('_', '!_')
+        .replaceAll('%', '!%');
     final prefix = reviewedOnly ? 'transfer!_reviewed!_' : 'transfer!_';
-    final matches = column.like('$prefix${leg}!_%', escapeChar: '!') |
+    final matches =
+        column.like('$prefix${leg}!_%', escapeChar: '!') |
         column.like('$prefix%!_$leg', escapeChar: '!');
     if (reviewedOnly) return matches;
-    return matches | column.like('transfer!_reviewed!_${leg}!_%', escapeChar: '!');
+    return matches |
+        column.like('transfer!_reviewed!_${leg}!_%', escapeChar: '!');
   }
 
   /// Stores a paired bank transfer and reconciles any single-leg
@@ -647,30 +700,37 @@ class TransactionDao {
     });
   }
 
-  Stream<List<Map<String, dynamic>>> watchNotificationReviewRequests() =>
-      db.select(db.notificationReviewRequests).watch().map((rows) => [
-        for (final row in rows)
-          Map<String, dynamic>.from(jsonDecode(row.payload) as Map),
-      ]);
+  Stream<List<Map<String, dynamic>>> watchNotificationReviewRequests() => db
+      .select(db.notificationReviewRequests)
+      .watch()
+      .map(
+        (rows) => [
+          for (final row in rows)
+            Map<String, dynamic>.from(jsonDecode(row.payload) as Map),
+        ],
+      );
 
   Future<void> requestNotificationReview(int id, Map data) async {
-    await db.into(db.notificationReviewRequests).insertOnConflictUpdate(
-      NotificationReviewRequestsCompanion.insert(
-        notificationId: Value(id),
-        payload: jsonEncode({
-          'id': id,
-          'packageName': (data['packageName'] ?? '').toString(),
-          'title': (data['title'] ?? '').toString(),
-          'text': (data['text'] ?? '').toString(),
-          'timestamp': (data['timestamp'] as num).toInt(),
-        }),
-      ),
-    );
+    await db
+        .into(db.notificationReviewRequests)
+        .insertOnConflictUpdate(
+          NotificationReviewRequestsCompanion.insert(
+            notificationId: Value(id),
+            payload: jsonEncode({
+              'id': id,
+              'packageName': (data['packageName'] ?? '').toString(),
+              'title': (data['title'] ?? '').toString(),
+              'text': (data['text'] ?? '').toString(),
+              'timestamp': (data['timestamp'] as num).toInt(),
+            }),
+          ),
+        );
   }
 
   Future<void> clearNotificationReview(int id) async {
-    await (db.delete(db.notificationReviewRequests)
-      ..where((row) => row.notificationId.equals(id))).go();
+    await (db.delete(
+      db.notificationReviewRequests,
+    )..where((row) => row.notificationId.equals(id))).go();
   }
 
   Future<void> _clearReviewByTransactionId(String id) async {
@@ -692,9 +752,12 @@ class TransactionDao {
         TransactionType.income => transaction.toWallet,
         TransactionType.transfer => null,
       };
-      final wallet = await (db.select(db.walletTable)
-        ..where((table) => table.id.equals(walletId ?? '') & table.active.equals(true)))
-          .getSingleOrNull();
+      final wallet =
+          await (db.select(db.walletTable)..where(
+                (table) =>
+                    table.id.equals(walletId ?? '') & table.active.equals(true),
+              ))
+              .getSingleOrNull();
       if (wallet == null) throw StateError('Pilih dompet aktif.');
       if (!await insert(transaction)) {
         throw StateError('Transaksi yang sama sudah tercatat.');
@@ -705,8 +768,9 @@ class TransactionDao {
   }
 
   Future<bool> hasReviewedNotification(String id) async {
-    final row = await (db.select(db.transactionsTable)
-      ..where((table) => table.id.equals(id))).getSingleOrNull();
+    final row = await (db.select(
+      db.transactionsTable,
+    )..where((table) => table.id.equals(id))).getSingleOrNull();
     return row?.rawText.endsWith('\n$reviewedNotificationMarker') ?? false;
   }
 
@@ -715,33 +779,43 @@ class TransactionDao {
       await _checkReviewAvailable(id);
       final normalized = _normalize(body).toLowerCase();
       if (normalized.isEmpty) throw StateError('Pesan notifikasi kosong.');
-      await db.into(db.ignoredNotificationRulesTable).insertOnConflictUpdate(
-        IgnoredNotificationRulesTableCompanion.insert(
-          normalizedText: normalized,
-          createdAt: DateTime.now(),
-        ),
-      );
+      await db
+          .into(db.ignoredNotificationRulesTable)
+          .insertOnConflictUpdate(
+            IgnoredNotificationRulesTableCompanion.insert(
+              normalizedText: normalized,
+              createdAt: DateTime.now(),
+            ),
+          );
       await _clearReviewByTransactionId(id);
     });
   }
 
-  Stream<Set<String>> watchIgnoredNotificationTexts() =>
-      db.select(db.ignoredNotificationRulesTable).watch().map(
-        (rows) => rows.map((row) => row.normalizedText).toSet(),
-      );
+  Stream<Set<String>> watchIgnoredNotificationTexts() => db
+      .select(db.ignoredNotificationRulesTable)
+      .watch()
+      .map((rows) => rows.map((row) => row.normalizedText).toSet());
 
   bool matchesIgnoredNotification(String body, Set<String> ignoredTexts) =>
       ignoredTexts.contains(_normalize(body).toLowerCase());
 
   Future<void> _checkReviewAvailable(String id) async {
-    final recorded = await (db.select(db.transactionsTable)
-      ..where((table) => table.id.equals(id) | _transferLegMatches(table.id, id))
-      ..limit(1)).getSingleOrNull();
+    final recorded =
+        await (db.select(db.transactionsTable)
+              ..where(
+                (table) =>
+                    table.id.equals(id) | _transferLegMatches(table.id, id),
+              )
+              ..limit(1))
+            .getSingleOrNull();
     if (recorded != null) throw StateError('Transaksi sudah tercatat.');
-    final pending = await (db.select(db.pendingTransactionsTable)
-      ..where((table) => table.id.equals(id))).getSingleOrNull();
+    final pending = await (db.select(
+      db.pendingTransactionsTable,
+    )..where((table) => table.id.equals(id))).getSingleOrNull();
     if (pending != null) {
-      throw StateError('Notifikasi sedang diproses. Coba lagi setelah antrean selesai.');
+      throw StateError(
+        'Notifikasi sedang diproses. Coba lagi setelah antrean selesai.',
+      );
     }
   }
 
@@ -892,6 +966,79 @@ class TransactionDao {
       return 1;
     });
   }
+
+  Future<void> updateGoPayJagoDetails(Transaction transaction) async {
+    await (db.update(
+      db.transactionsTable,
+    )..where((table) => table.id.equals(transaction.id))).write(
+      TransactionsTableCompanion(
+        category: Value(transaction.category.name),
+        rawText: Value(transaction.rawText),
+      ),
+    );
+  }
+
+  Future<int> reconcileLegacyGoPayJagoTriples() => db.transaction(() async {
+    final table = db.transactionsTable;
+    final rows =
+        await (db.select(table)
+              ..where(
+                (t) =>
+                    t.id.like('notification%') &
+                    t.type.equals(TransactionType.expense.name) &
+                    t.fromWallet.isNotNull() &
+                    (t.bank.equals('Jago') | t.bank.equals('GoPay')),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.time)]))
+            .get();
+    final receipts = rows
+        .where(
+          (r) =>
+              r.bank == 'GoPay' && GoPayJagoPayment.receipt(r.rawText) != null,
+        )
+        .toList();
+    final debits = rows
+        .where(
+          (r) =>
+              r.bank == 'Jago' &&
+              GoPayJagoPayment.receipt(r.rawText) == null &&
+              GoPayJagoPayment.isBankDebit(r.rawText),
+        )
+        .toList();
+    bool nearby(TransactionsTableData a, TransactionsTableData b) =>
+        a.amount == b.amount &&
+        a.time.difference(b.time).abs() <= GoPayJagoPayment.window;
+
+    final duplicate = DuplicateTransactionUseCase();
+    var removed = 0;
+    for (final debit in debits) {
+      final candidates = receipts
+          .where((receipt) => nearby(receipt, debit))
+          .toList();
+      if (candidates.length != 2) continue;
+      final first = candidates.first;
+      final second = candidates.last;
+      if (first.fromWallet != second.fromWallet ||
+          !duplicate.sameNotificationText(first.rawText, second.rawText) ||
+          first.time.difference(second.time).abs() >
+              GoPayJagoPayment.repeatedReceiptWindow ||
+          debits.any(
+            (other) =>
+                other.id != debit.id && candidates.any((r) => nearby(other, r)),
+          )) {
+        continue;
+      }
+      await updateGoPayJagoDetails(
+        duplicate.enrichGoPayJago(_toTransaction(debit), _toTransaction(first)),
+      );
+      for (final receipt in candidates) {
+        await delete(receipt.id);
+        receipts.remove(receipt);
+        removed++;
+      }
+    }
+    return removed;
+  });
 
   Future<void> appendNotificationText(String id, String additionalText) async {
     final row = await (db.select(

@@ -87,6 +87,7 @@ class RecurringPaymentsTab extends ConsumerWidget {
               ),
               Text(
                 [
+                  'Terkonfirmasi',
                   bill.monthly ? 'Bulanan' : 'Mingguan',
                   ?walletNames[bill.walletId],
                   '${due.isBefore(today) ? 'Lewat jatuh tempo' : 'Jatuh tempo'} ${_date(due)}',
@@ -123,9 +124,11 @@ class RecurringPaymentsTab extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        heading('Jatuh tempo minggu ini'),
+        heading('Tagihan terkonfirmasi minggu ini'),
         if (dueThisWeek.isEmpty)
-          const Text('Tidak ada tagihan jatuh tempo minggu ini.'),
+          const Text(
+            'Belum ada tagihan terkonfirmasi yang jatuh tempo minggu ini.',
+          ),
         ...dueThisWeek.map(billCard),
         if (otherBills.isNotEmpty) ...[
           const SizedBox(height: 16),
@@ -144,11 +147,13 @@ class RecurringPaymentsTab extends ConsumerWidget {
               title: Text(payment.name),
               subtitle: Text(
                 [
-                  payment.monthly ? 'Bulanan' : 'Mingguan',
-                  ?walletNames[payment.walletId],
-                  _date(payment.nextDate),
-                  FormatterHelper.formatRupiah(payment.estimate),
-                ].join(' · '),
+                  'Belum dikonfirmasi',
+                  [
+                    payment.monthly ? 'Bulanan' : 'Mingguan',
+                    ?walletNames[payment.walletId],
+                  ].join(' · '),
+                  'Perkiraan ${_date(payment.nextDate)} · ${FormatterHelper.formatRupiah(payment.estimate)}',
+                ].join('\n'),
               ),
               trailing: TextButton(
                 onPressed: () => _confirm(context, ref, payment),

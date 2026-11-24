@@ -1,3 +1,4 @@
+import 'package:auto_finance/features/inbox/application/insight_alerts.dart';
 import 'package:auto_finance/app/theme.dart';
 import 'package:auto_finance/core/helpers/notification_access_helper.dart';
 import 'package:auto_finance/core/services/data_export_service.dart';
@@ -21,6 +22,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     with WidgetsBindingObserver {
   bool? _notificationAccessEnabled;
   bool _openingSettings = false;
+  bool _savingInsightAlerts = false;
   bool _exportingData = false;
   bool _importingData = false;
 
@@ -60,6 +62,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       }
     } finally {
       if (mounted) setState(() => _openingSettings = false);
+    }
+  }
+
+  Future<void> _setInsightAlerts(bool enabled) async {
+    setState(() => _savingInsightAlerts = true);
+    try {
+      await insightAlertsChannel.invokeMethod<void>('setEnabled', enabled);
+      if (mounted) ref.invalidate(insightAlertsEnabledProvider);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Pengaturan peringatan belum bisa disimpan.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingInsightAlerts = false);
     }
   }
 
@@ -210,6 +230,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   @override
   Widget build(BuildContext context) {
     final enabled = _notificationAccessEnabled;
+    final insightAlerts = ref.watch(insightAlertsEnabledProvider).valueOrNull;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan')),
@@ -224,6 +245,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           Text(
             'Kelola izin dan cara Auto Finance membaca notifikasi transaksi.',
             style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 12),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Notifikasi insight'),
+            subtitle: const Text(
+              'Opsional. Maksimal satu per 24 jam. Jam tenang 22.00–07.00.',
+            ),
+            value: insightAlerts ?? false,
+            onChanged: insightAlerts == null || _savingInsightAlerts
+                ? null
+                : _setInsightAlerts,
           ),
           const SizedBox(height: 20),
           Container(
@@ -333,7 +366,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             ),
           ),
           const SizedBox(height: 24),
-          Text('PENCATATAN OTOMATIS', style: Theme.of(context).textTheme.labelMedium),
+          Text(
+            'PENCATATAN OTOMATIS',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
           const SizedBox(height: 10),
           Material(
             color: Colors.white,
@@ -343,9 +379,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             ),
             clipBehavior: Clip.antiAlias,
             child: ListTile(
-              leading: const Icon(Icons.auto_awesome_rounded, color: AppColors.forest),
+              leading: const Icon(
+                Icons.auto_awesome_rounded,
+                color: AppColors.forest,
+              ),
               title: const Text('AI lokal & sumber transaksi'),
-              subtitle: const Text('Unduh model dan pilih aplikasi bank/e-wallet'),
+              subtitle: const Text(
+                'Unduh model dan pilih aplikasi bank/e-wallet',
+              ),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => context.push('/settings/local-ai'),
             ),
@@ -353,7 +394,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           const SizedBox(height: 24),
           Card(
             child: ListTile(
-              leading: const Icon(Icons.rule_folder_outlined, color: AppColors.forest),
+              leading: const Icon(
+                Icons.rule_folder_outlined,
+                color: AppColors.forest,
+              ),
               title: const Text('Aturan kategori merchant'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => context.push('/settings/merchant-rules'),

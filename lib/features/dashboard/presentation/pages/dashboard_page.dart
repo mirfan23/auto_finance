@@ -5,8 +5,10 @@ import 'package:auto_finance/features/analytics/application/recurring_bill_provi
 import 'package:auto_finance/features/analytics/domain/payday_cycle.dart';
 import 'package:auto_finance/features/analytics/data/recurring_bill_dao.dart';
 import 'package:auto_finance/features/dashboard/application/providers/dashboard_provider.dart';
+import 'package:auto_finance/features/dashboard/application/providers/safe_to_spend_provider.dart';
 import 'package:auto_finance/features/dashboard/domain/entities/dashboard_summary.dart';
 import 'package:auto_finance/features/dashboard/presentation/widgets/dashboard_balance_card.dart';
+import 'package:auto_finance/features/dashboard/presentation/widgets/safe_to_spend_card.dart';
 import 'package:auto_finance/features/dashboard/presentation/widgets/dashboard_recent_transaction_section.dart';
 import 'package:auto_finance/features/notification/application/providers/notification_sync_provider.dart';
 import 'package:flutter/material.dart';
@@ -36,6 +38,8 @@ class DashboardPage extends ConsumerWidget {
           onRefresh: () async {
             await ref.read(notificationSyncProvider).sync();
             ref.invalidate(dashboardProvider);
+            ref.invalidate(safeToSpendProvider);
+
           },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -54,12 +58,7 @@ class DashboardPage extends ConsumerWidget {
                 ),
               ),
               _PriorityInsight(summary: data),
-              const _HomeCard(
-                icon: Icons.shield_outlined,
-                title: 'Safe to Spend',
-                detail:
-                    'Belum tersedia. Perlu perkiraan tagihan dan arus kas hingga gajian berikutnya.',
-              ),
+              const SafeToSpendCard(),
               _CycleBudget(summary: data),
               DashboardRecentTransactionSection(
                 transactions: data.recentTransactions,

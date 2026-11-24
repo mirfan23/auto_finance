@@ -19,12 +19,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fx_helper/formatter_helper.dart';
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class AnalyticsPage extends ConsumerStatefulWidget {
-  const AnalyticsPage({super.key, this.openPayday = false});
+  const AnalyticsPage({super.key, this.openPayday = false, this.active = true});
 
   final bool openPayday;
+  final bool active;
 
   @override
   ConsumerState<AnalyticsPage> createState() => _AnalyticsPageState();
@@ -45,51 +45,25 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
     'assets': 'Aset',
     'recurring': 'Berulang',
   };
-  static const _lastTabKey = 'analytics_last_tab';
   late final TabController _tabsController;
-  SharedPreferences? _preferences;
-  int _lastTab = 0;
-  bool _restoringTab = true;
 
   @override
   void initState() {
     super.initState();
-    _tabsController = TabController(length: _tabs.length, vsync: this)
-      ..addListener(_rememberTab);
-    _restoreTab();
+    _tabsController = TabController(
+      length: _tabs.length,
+      initialIndex: widget.openPayday
+          ? _tabs.keys.toList().indexOf('payday')
+          : 0,
+      vsync: this,
+    );
   }
 
-  Future<void> _restoreTab() async {
-    try {
-      final preferences = await SharedPreferences.getInstance();
-      if (!mounted) return;
-      _preferences = preferences;
-      final tab = widget.openPayday
-          ? 'payday'
-          : preferences.getString(_lastTabKey);
-      final index = _tabs.keys.toList().indexOf(tab ?? '');
-      if (index >= 0) _tabsController.index = index;
-      _lastTab = _tabsController.index;
-    } on Exception catch (error) {
-      debugPrint('Pilihan tab Analitik belum bisa dimuat: $error');
-    } finally {
-      if (mounted) setState(() => _restoringTab = false);
-    }
-  }
-
-  void _rememberTab() {
-    final index = _tabsController.index;
-    if (_restoringTab || _tabsController.indexIsChanging || index == _lastTab)
-      return;
-    _lastTab = index;
-    _saveTab(_tabs.keys.elementAt(index));
-  }
-
-  Future<void> _saveTab(String tab) async {
-    try {
-      await _preferences?.setString(_lastTabKey, tab);
-    } on Exception catch (error) {
-      debugPrint('Pilihan tab Analitik belum bisa disimpan: $error');
+  @override
+  void didUpdateWidget(covariant AnalyticsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !oldWidget.active && !widget.openPayday) {
+      _tabsController.index = 0;
     }
   }
 
@@ -140,23 +114,21 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
             ),
         ],
       ),
-      body: _restoringTab
-          ? const Center(child: CircularProgressIndicator())
-          : transactionsAsync.when(
-              loading: () => const Center(
-                child: CircularProgressIndicator(color: AppColors.forest),
-              ),
-              error: (error, _) => Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    'Statistik belum bisa dimuat.\n$error',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ),
-              data: (transactions) => _buildContent(transactions),
+      body: transactionsAsync.when(
+        loading: () => const Center(
+          child: CircularProgressIndicator(color: AppColors.forest),
+        ),
+        error: (error, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              'Statistik belum bisa dimuat.\n$error',
+              textAlign: TextAlign.center,
             ),
+          ),
+        ),
+        data: (transactions) => _buildContent(transactions),
+      ),
     );
   }
 
@@ -195,36 +167,28 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
 
     return Column(
       children: [
-        Builder(
-          builder: (context) {
-            final controller = _tabsController;
+        ListenableBuilder(
+          listenable: _tabsController,
+          builder: (_, _) {
+            final tab = _tabs.keys.elementAt(_tabsController.index);
+            if (tab == 'assets') return const SizedBox.shrink();
             return Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
               child: SizedBox(
                 height: 50,
-                child: ListenableBuilder(
-                  listenable: controller,
-                  builder: (_, _) =>
-                      _tabs.keys.elementAt(controller.index) == 'payday'
-                      ? const PaydayPeriodSelector()
-                      : _MonthSelector(
-                          label: _monthLabel(_selectedMonth),
-                          onPrevious: () => setState(
-                            () => _selectedMonth = _shiftMonth(
-                              _selectedMonth,
-                              -1,
-                            ),
-                          ),
-                          onNext: _isSameMonth(today, _selectedMonth)
-                              ? null
-                              : () => setState(
-                                  () => _selectedMonth = _shiftMonth(
-                                    _selectedMonth,
-                                    1,
-                                  ),
-                                ),
-                        ),
-                ),
+                child: tab == 'payday'
+                    ? const PaydayPeriodSelector()
+                    : _MonthSelector(
+                        label: _monthLabel(_selectedMonth),
+                        onPrevious: () => setState(() {
+                          _selectedMonth = _shiftMonth(_selectedMonth, -1);
+                        }),
+                        onNext: _isSameMonth(today, _selectedMonth)
+                            ? null
+                            : () => setState(() {
+                                _selectedMonth = _shiftMonth(_selectedMonth, 1);
+                              }),
+                      ),
               ),
             );
           },
@@ -272,7 +236,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
                 ],
               ),
               PaydayCycleTab(transactions: allTransactions),
-              _buildAssetsTab(wallets),
+              _buildAssetsTab(wallets, today),
               RecurringPaymentsTab(
                 transactions: allTransactions,
                 wallets: wallets,
@@ -510,7 +474,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
     );
   }
 
-  Widget _buildAssetsTab(List<Wallet> wallets) {
+  Widget _buildAssetsTab(List<Wallet> wallets, DateTime today) {
     final activeWallets = wallets.where((wallet) => wallet.active).toList()
       ..sort((a, b) => b.balance.compareTo(a.balance));
     final positive = activeWallets
@@ -537,6 +501,12 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
       children: [
+        _SectionTitle(
+          title: 'Saldo dompet saat ini',
+          subtitle:
+              'Saldo tercatat per ${DateFormat('d MMM yyyy', 'id').format(today)}',
+        ),
+        const SizedBox(height: 12),
         if (entries.isEmpty)
           const _EmptyCard(
             icon: Icons.account_balance_wallet_outlined,
@@ -545,7 +515,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
         else ...[
           _DonutChart(
             entries: entries,
-            centerLabel: 'Total aset',
+            centerLabel: 'Total saldo positif',
             total: total,
           ),
           const SizedBox(height: 10),

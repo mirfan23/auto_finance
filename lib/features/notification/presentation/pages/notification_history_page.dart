@@ -103,14 +103,14 @@ class _NotificationHistoryPageState extends ConsumerState<NotificationHistoryPag
         title: Text(widget.attentionOnly ? 'Notifikasi perlu ditinjau' : 'Riwayat notifikasi'),
         actions: [
           IconButton(
-            tooltip: 'Proses antrean tertunda',
+            tooltip: 'Proses notifikasi yang menunggu',
             onPressed: _processingQueue ? null : _processPendingQueue,
             icon: _processingQueue
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.play_arrow_rounded),
           ),
           IconButton(
-            tooltip: 'Muat ulang',
+            tooltip: 'Muat ulang daftar notifikasi',
             onPressed: () {
               _loadAiSourcePackages();
               ref.invalidate(notificationSummaryProvider);
@@ -297,8 +297,14 @@ class _NotificationHistoryPageState extends ConsumerState<NotificationHistoryPag
                   }
                   final message = processingOnly && _dateFilter.kind == DateFilterKind.all
                       ? 'Tidak ada notifikasi yang menunggu pemrosesan.'
+                      : canLoadMore && historyState.notifications.isNotEmpty
+                      ? widget.attentionOnly &&
+                            _filter == _HistoryFilter.actionable &&
+                            _dateFilter.kind == DateFilterKind.all
+                          ? 'Tidak ada notifikasi untuk ditinjau dalam ${historyState.notifications.length} notifikasi terbaru.'
+                          : 'Tidak ada yang cocok dalam ${historyState.notifications.length} notifikasi terbaru.'
                       : canLoadMore
-                      ? 'Belum ada yang cocok di halaman yang dimuat.'
+                      ? 'Riwayat belum lengkap. Muat notifikasi lebih lama.'
                       : entries.isEmpty
                       ? widget.attentionOnly
                             ? 'Belum ada notifikasi yang perlu ditinjau.'

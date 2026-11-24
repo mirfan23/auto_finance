@@ -83,6 +83,9 @@ class BankHelper {
       case "dana":
         return Icons.account_balance_wallet_rounded;
 
+      case "tunai":
+        return Icons.payments_rounded;
+
       default:
         return Icons.account_balance_rounded;
     }
