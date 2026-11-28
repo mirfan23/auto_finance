@@ -96,10 +96,14 @@ class RecurringBillDao {
   Stream<List<ConfirmedBill>> watchAll() => _withPayments().watch().map(_read);
 
   Future<void> confirm(RecurringPayment payment) async {
+    await create(payment);
+  }
+
+  Future<bool> create(RecurringPayment payment) async {
     final due = payment.nextDate;
-    await db
+    final inserted = await db
         .into(db.recurringBills)
-        .insert(
+        .insertReturningOrNull(
           RecurringBillsCompanion.insert(
             id: recurringBillId(payment),
             name: payment.name,
@@ -110,6 +114,7 @@ class RecurringBillDao {
           ),
           mode: InsertMode.insertOrIgnore,
         );
+    return inserted != null;
   }
 
   Future<void> linkPayment({

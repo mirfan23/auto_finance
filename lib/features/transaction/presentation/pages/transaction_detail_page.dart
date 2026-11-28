@@ -1,3 +1,5 @@
+import 'package:auto_finance/features/transaction/domain/entities/transaction_type.dart';
+import 'package:auto_finance/features/analytics/presentation/widgets/manual_recurring_bill_dialog.dart';
 import 'package:auto_finance/features/transaction/domain/entities/transaction_categories.dart';
 import 'package:auto_finance/core/services/notification_db_service.dart';
 import 'package:auto_finance/features/notification/domain/entities/received_notification.dart';
@@ -86,6 +88,17 @@ class TransactionDetailPage extends ConsumerWidget {
                 label: const Text('Edit transaksi'),
               ),
 
+              if (transaction.type == TransactionType.expense &&
+                  transaction.toWallet == null &&
+                  transaction.amount > 0) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () => _createRecurringBill(context, transaction),
+                  icon: const Icon(Icons.event_repeat_outlined),
+                  label: const Text('Jadikan pembayaran berulang'),
+                ),
+              ],
+
               if (!isReviewedTransfer &&
                   !isNotificationTransaction &&
                   (transaction.rawText.endsWith('(input manual)') ||
@@ -157,6 +170,22 @@ class TransactionDetailPage extends ConsumerWidget {
         },
       ),
     );
+  }
+
+  Future<void> _createRecurringBill(
+    BuildContext context,
+    Transaction transaction,
+  ) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => ManualRecurringBillDialog(transaction: transaction),
+    );
+    if (saved == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Jadwal tersimpan di Analitik → Berulang.')),
+      );
+    }
   }
 
   Future<void> _editTransaction(

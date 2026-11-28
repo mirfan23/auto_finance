@@ -23,14 +23,24 @@ class InboxButton extends ConsumerWidget {
     final count =
         ref.watch(cycleTransferCandidatesProvider).length +
         (ref.watch(actionableNotificationsProvider).valueOrNull?.length ?? 0);
-    return IconButton(
-      tooltip: count == 0 ? 'Inbox · Tindakan dan informasi' : 'Inbox · $count perlu tindakan',
-      icon: Badge.count(
-        count: count,
-        isLabelVisible: count > 0,
-        child: const Icon(Icons.inbox_outlined),
+    final label = count == 0
+        ? 'Inbox · Tindakan dan informasi'
+        : 'Inbox · $count perlu tindakan';
+    void openInbox() => context.push('/inbox');
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: openInbox,
+      excludeSemantics: true,
+      child: IconButton(
+        tooltip: label,
+        icon: Badge.count(
+          count: count,
+          isLabelVisible: count > 0,
+          child: const Icon(Icons.inbox_outlined),
+        ),
+        onPressed: openInbox,
       ),
-      onPressed: () => context.push('/inbox'),
     );
   }
 }

@@ -101,11 +101,17 @@ class _TransactionPageState extends ConsumerState<TransactionPage> {
         title: const Text('Transaksi'),
         actions: [
           const InboxButton(),
-          IconButton(
+          Semantics(
+            label: 'Tinjau notifikasi',
+            button: true,
+            excludeSemantics: true,
+            onTap: () => context.push('/notifications/action-required'),
+            child: IconButton(
               icon: const Icon(Icons.notifications_outlined),
               tooltip: 'Tinjau notifikasi',
               onPressed: () => context.push('/notifications/action-required'),
             ),
+          ),
           IconButton(
             tooltip: 'Setelan',
             icon: const Icon(Icons.settings_outlined),

@@ -197,9 +197,7 @@ class MonthlyBudgetSection extends ConsumerWidget {
     int currentLimit,
     bool currentWeeklySetting,
   ) async {
-    final controller = TextEditingController(
-      text: FormatterHelper.formatRupiah(currentLimit),
-    );
+    var monthlyLimit = currentLimit;
     final formKey = GlobalKey<FormState>();
     var includeInWeeklyBudget = currentWeeklySetting;
     final draft = await showDialog<_BudgetDraft>(
@@ -213,7 +211,9 @@ class MonthlyBudgetSection extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextFormField(
-                  controller: controller,
+                  initialValue: FormatterHelper.formatRupiah(currentLimit),
+                  onSaved: (value) =>
+                      monthlyLimit = FormatterHelper.parseCurrency(value ?? ''),
                   autofocus: true,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FormatterHelper.currencyInputFormatter],
@@ -251,14 +251,14 @@ class MonthlyBudgetSection extends ConsumerWidget {
             ),
             FilledButton(
               onPressed: () {
-                if (formKey.currentState?.validate() != true) return;
+                final form = formKey.currentState;
+                if (form == null || !form.validate()) return;
+                form.save();
                 Navigator.pop(
                   context,
                   _BudgetDraft(
                     category: category,
-                    monthlyLimit: FormatterHelper.parseCurrency(
-                      controller.text,
-                    ),
+                    monthlyLimit: monthlyLimit,
                     includeInWeeklyBudget: includeInWeeklyBudget,
                   ),
                 );
@@ -269,15 +269,23 @@ class MonthlyBudgetSection extends ConsumerWidget {
         ),
       ),
     );
-    controller.dispose();
     if (draft == null || !context.mounted) return;
-    await ref
-        .read(monthlyBudgetDaoProvider)
-        .save(
-          category: category.name,
-          monthlyLimit: draft.monthlyLimit,
-          includeInWeeklyBudget: draft.includeInWeeklyBudget,
-        );
+    try {
+      await ref
+          .read(monthlyBudgetDaoProvider)
+          .save(
+            category: draft.category.name,
+            monthlyLimit: draft.monthlyLimit,
+            includeInWeeklyBudget: draft.includeInWeeklyBudget,
+          );
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Batas anggaran belum tersimpan. Coba lagi.'),
+        ),
+      );
+    }
   }
 
   Future<void> _deleteBudget(
